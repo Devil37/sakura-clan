@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 
 const rpoOrigin = 'https://rpogaming.ru';
 export const clanPath = '/public/clan/4031';
+export const weeklyRankingPath = '/public/ranking/clans';
 
 export async function readRpoPage(path, timeoutMs = 10_000) {
   const response = await fetch(new URL(path, rpoOrigin), {
@@ -65,6 +66,24 @@ export function parse(html) {
   };
 }
 
+export function parseWeeklyRank(html) {
+  const $ = cheerio.load(html);
+  const period = $('.rk-periods button.active').text().trim();
+  if (!/^(?:неделя|week)$/i.test(period)) return null;
+
+  const clan = $('.rk-table-clans a.rk-col-name, a.rk-podium-card').filter((_, link) => {
+    const href = $(link).attr('href');
+    if (!href) return false;
+    try {
+      const url = new URL(href, rpoOrigin);
+      return url.origin === rpoOrigin && [clanPath, '/clan/4031'].includes(url.pathname);
+    } catch { return false; }
+  }).first();
+  const place = clan.is('.rk-podium-card') ? clan.find('.rk-podium-place') : clan.closest('.rk-row').find('.rk-col-place');
+  const rank = Number(place.text().trim());
+  return Number.isSafeInteger(rank) && rank > 0 ? { rank, updated: new Date().toISOString() } : null;
+}
+
 export default async function handler(request, response) {
   if (request.method && !['GET', 'HEAD'].includes(request.method)) {
     response.setHeader('Allow', 'GET, HEAD');
@@ -72,6 +91,12 @@ export default async function handler(request, response) {
   }
   try {
     const data = parse(await readRpoPage(clanPath));
+    try {
+      const weeklyRanking = parseWeeklyRank(await readRpoPage(weeklyRankingPath, 3_500));
+      if (weeklyRanking) data.weeklyRanking = weeklyRanking;
+    } catch (error) {
+      console.warn('RPO weekly ranking:', error.message);
+    }
     response.setHeader('Cache-Control', 'public, max-age=0, s-maxage=240');
     return response.status(200).json(data);
   } catch (error) {
