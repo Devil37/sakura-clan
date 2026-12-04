@@ -1,0 +1,75 @@
+import * as cheerio from 'cheerio';
+
+const rpoOrigin = 'https://rpogaming.ru';
+export const clanPath = '/public/clan/4031';
+
+export async function readRpoPage(path, timeoutMs = 10_000) {
+  const response = await fetch(new URL(path, rpoOrigin), { signal: AbortSignal.timeout(timeoutMs) });
+  if (!response.ok) throw new Error(`RPO HTTP ${response.status}`);
+  const html = await response.text();
+  if (/<title[^>]*>[^<]*(?:проверка пользователя|user verification|killbot)/i.test(html)) {
+    throw new Error('RPO показал страницу проверки посетителя.');
+  }
+  return html;
+}
+
+export function visibleText($) {
+  return $('body').find('*').contents().filter((_, node) => node.type === 'text'
+    && !['script', 'style'].includes(node.parent?.name)).map((_, node) => node.data).get().join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export function profilePath(href) {
+  if (!href) return null;
+  try {
+    const url = new URL(href, rpoOrigin);
+    const match = url.pathname.match(/^\/(?:public\/)?profile\/(\d+)$/);
+    return url.origin === rpoOrigin && match ? `/profile/${match[1]}` : null;
+  } catch { return null; }
+}
+
+export function parse(html) {
+  const $ = cheerio.load(html);
+  const text = visibleText($);
+  const number = (value) => Number(value.replace(/\s/g, ''));
+  const read = (pattern) => {
+    const match = text.match(pattern);
+    if (!match) throw new Error(`RPO: отсутствует поле ${pattern.source}`);
+    return match[1];
+  };
+  const roles = { leader: 'Лидер', лидер: 'Лидер', commander: 'Командир', командир: 'Командир', member: 'Участник', боец: 'Участник' };
+  const roster = [];
+  $('tr').each((_, row) => {
+    const cells = $(row).find('td').map((_, cell) => $(cell).text().replace(/\s+/g, ' ').trim()).get();
+    if (cells.length < 4 || !/^\d+$/.test(cells[0]) || !/^\d[\d ]*$/.test(cells[3])) return;
+    const [ , name, role, contribution] = cells;
+    const href = $(row).find('a[href*="/profile/"]').attr('href');
+    roster.push([name, roles[role.toLowerCase()] || role, number(contribution), profilePath(href)]);
+  });
+  const count = number(read(/(?:Clan roster|Состав клана)\s*(\d+)/i));
+  if (!roster.length || roster.length !== count || new Set(roster.map(([name]) => name)).size !== count) {
+    throw new Error('RPO: получен неполный состав клана.');
+  }
+  return {
+    roster, count,
+    rank: number(read(/(?:Place in ranking|Место в рейтинге)\s*#?\s*(\d+(?: \d{3})*)/i)),
+    activity: number(read(/(?:Activity|Активность)\s*(\d+(?: \d{3})*)/i)),
+    level: read(/(?:Level|Уровень)\s*([A-ZА-Я][+-]?)/i),
+    wins: number(read(/(?:Wins|Победы)\s*(\d+)/i)),
+    losses: number(read(/(?:Loses|Losses|Поражения)\s*(\d+)/i)),
+    rate: number(read(/(?:Win Rate|Процент побед)\s*(\d+)\s*%/i)),
+    founded: read(/(?:Founded|Основан[а-я]*)\s*(\d{2}\.\d{2}\.\d{4})/i),
+    updated: new Date().toISOString(),
+  };
+}
+
+export default async function handler(_request, response) {
+  try {
+    const data = parse(await readRpoPage(clanPath));
+    response.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=60');
+    response.status(200).json(data);
+  } catch (error) {
+    console.warn('RPO clan:', error.message);
+    response.setHeader('Cache-Control', 'no-store');
+    response.status(502).json({ error: 'Источник временно недоступен или изменил формат' });
+  }
+}

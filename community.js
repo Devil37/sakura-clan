@@ -1,0 +1,835 @@
+(() => {
+  'use strict';
+
+  const url = 'https://yiulhvtllfcrsgffsgon.supabase.co';
+  const key = 'sb_publishable_G7DsDTp2SdA-38jk8KWITg_K7ZVBqfD';
+  const confirmation = new URLSearchParams(location.hash.slice(1));
+  let signupReturn = confirmation.get('type') === 'signup' && confirmation.has('access_token');
+  const db = window.supabase?.createClient(url, key);
+  const profileFields = 'id,nickname,avatar_url,banner_url,status,bio,clan,role';
+  const achievementFields = 'id,name,description,icon,color';
+  const applicationFields = 'id,user_id,nickname,age,discord,experience,reason,status,admin_comment,created_at';
+  const newsFields = 'id,title,content,category,created_at';
+  const roles = { player: 'Игрок', member: 'Участник', commander: 'Командир', leader: 'Лидер' };
+  const statusLabels = { pending: 'На рассмотрении', accepted: 'Принята', rejected: 'Отклонена' };
+  const medalIcons = { crown: '👑', 'flower-2': '🌸', swords: '⚔️', star: '⭐', trophy: '🏆' };
+  const newsCategories = ['Объявление', 'Турнир', 'Итоги недели', 'Общее'];
+  const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' });
+  const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  const imageTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  const $ = (id) => document.getElementById(id);
+  const value = (form, name) => form.elements[name].value.trim();
+  let user;
+  let staff = false;
+  let ready = false;
+  let viewVersion = 0;
+  let authVersion = 0;
+  let authIssue = '';
+  let accountNotice = '';
+
+  function node(tag, content, className) {
+    const element = document.createElement(tag);
+    if (content !== undefined) element.textContent = content;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function link(label, href, className) {
+    const element = node('a', label, className);
+    element.href = href;
+    return element;
+  }
+
+  function button(label, run, primary = false) {
+    const element = node('button', label, primary ? 'btn' : 'btn secondary');
+    element.type = 'button';
+    if (run) element.addEventListener('click', () => run(element));
+    return element;
+  }
+
+  function panel(...children) {
+    const element = node('div', undefined, 'panel community-stack');
+    element.append(...children);
+    return element;
+  }
+
+  function actions(...children) {
+    const element = node('div', undefined, 'community-actions');
+    element.append(...children);
+    return element;
+  }
+
+  function message(text) { return node('p', text, 'community-empty'); }
+  function time(date) { return date ? dateFormat.format(new Date(date)) : ''; }
+
+  function makeField(labelText, name, properties = {}, tag = 'input') {
+    const label = node('label', labelText);
+    const field = Object.assign(node(tag), { name }, properties);
+    if (field.type === 'checkbox') label.className = 'choice';
+    label.append(field);
+    return label;
+  }
+
+  function selectField(label, name, options, selected) {
+    const field = makeField(label, name, {}, 'select');
+    for (const [value, label] of options) field.lastChild.add(new Option(label, value));
+    if (selected) field.lastChild.value = selected;
+    return field;
+  }
+
+  function fileField(label, name, required = false) {
+    return makeField(label, name, { type: 'file', required, accept: Object.keys(imageTypes).join(',') });
+  }
+
+  function errorText(error) {
+    if (error?.code === '42501') return 'У аккаунта нет доступа к этому действию.';
+    if (error?.code === '23505') return 'Такая запись уже существует.';
+    if (error?.code === '23514') return 'Проверьте заполненные поля.';
+    if (error?.code === 'email_not_confirmed') return 'Сначала подтвердите адрес по ссылке из письма.';
+    if (error?.code === 'invalid_credentials') return 'Проверьте адрес почты и пароль.';
+    if (error?.code === 'over_email_send_rate_limit' || error?.status === 429) return 'Слишком много запросов. Попробуйте позже.';
+    if (error?.code === 'weak_password') return 'Выберите более сложный пароль.';
+    if (error?.name === 'AuthRetryableFetchError' || /fetch|network/i.test(error?.message || '')) return 'Связь с Supabase прервалась. Попробуйте ещё раз.';
+    return error?.userText || 'Действие не выполнено. Попробуйте ещё раз.';
+  }
+
+  async function take(query) {
+    const response = await query;
+    if (response.error) {
+      response.error.httpStatus = response.status;
+      throw response.error;
+    }
+    return response.data;
+  }
+
+  function form(fields, label, run) {
+    const element = node('form', undefined, 'community-form');
+    const submit = button(label, null, true);
+    const feedback = node('p', '', 'form-notice');
+    feedback.setAttribute('role', 'status');
+    feedback.hidden = true;
+    submit.type = 'submit';
+    element.append(...fields, submit, feedback);
+    element.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      submit.disabled = true;
+      feedback.hidden = false;
+      feedback.textContent = 'Подождите…';
+      try { feedback.textContent = await run(element) || 'Готово.'; }
+      catch (error) { feedback.textContent = errorText(error); }
+      finally { submit.disabled = false; }
+    });
+    return element;
+  }
+
+  async function withButton(element, run, feedback) {
+    if (element.disabled) return;
+    element.disabled = true;
+    try { await run(); }
+    catch (error) { feedback.textContent = errorText(error); }
+    finally { element.disabled = false; }
+  }
+
+  function safeImage(src) {
+    if (!src) return null;
+    try {
+      const parsed = new URL(src);
+      return parsed.protocol === 'https:' ? parsed.href : null;
+    } catch { return null; }
+  }
+
+  function photo(src, alt, className) {
+    const href = safeImage(src);
+    if (!href) return null;
+    const image = node('img', undefined, className);
+    Object.assign(image, { src: href, alt, loading: 'lazy', referrerPolicy: 'no-referrer' });
+    return image;
+  }
+
+  function storedPath(bucket, src, owner) {
+    const prefix = `${url}/storage/v1/object/public/${bucket}/${owner}/`;
+    if (!src?.startsWith(prefix)) return null;
+    const filename = src.slice(prefix.length);
+    return /^[a-zA-Z0-9._-]+$/.test(filename) && filename !== '.' && filename !== '..' ? `${owner}/${filename}` : null;
+  }
+
+  async function upload(bucket, file, owner) {
+    const extension = imageTypes[file.type];
+    const limit = bucket === 'avatars' ? 5 : 10;
+    if (!extension || !file.size || file.size > limit * 1024 * 1024) {
+      throw { userText: `Выберите JPEG, PNG или WebP размером до ${limit} МБ.` };
+    }
+    const path = `${owner}/${crypto.randomUUID()}.${extension}`;
+    const storage = db.storage.from(bucket);
+    await take(storage.upload(path, file, { contentType: file.type, upsert: false }));
+    return { bucket, path, url: storage.getPublicUrl(path).data.publicUrl };
+  }
+
+  async function clean(uploads) {
+    await Promise.allSettled(uploads.filter(({ path }) => path).map(({ bucket, path }) => db.storage.from(bucket).remove([path])));
+  }
+
+  function playerLink(id, name) {
+    return link(name || 'Игрок', `#club/${id}`, 'player-link');
+  }
+
+  async function nameMap(ids) {
+    if (!ids.length) return new Map();
+    const rows = await take(db.from('profiles').select('id,nickname').in('id', [...new Set(ids)]));
+    return new Map(rows.map((row) => [row.id, row.nickname]));
+  }
+
+  async function presenceMap(ids) {
+    if (!user || !ids.length) return new Map();
+    const result = await db.from('user_presence').select('id,online_status').in('id', ids);
+    return result.error ? null : new Map(result.data.map((row) => [row.id, row.online_status]));
+  }
+
+  async function heartbeat() {
+    if (!db || !user || document.hidden) return;
+    await db.rpc('update_presence');
+  }
+
+  function updatePresence(element, role, presence) {
+    const state = { online: 'В сети', offline: 'Не в сети', hidden: 'Статус скрыт' }[presence];
+    element.textContent = [roles[role], state].filter(Boolean).join(' · ');
+    element.classList.toggle('presence-online', presence === 'online');
+  }
+
+  async function refreshPresence() {
+    if (!user || document.hidden || !location.hash.startsWith('#club')) return;
+    const currentView = viewVersion;
+    const badges = [...$('profile-results').querySelectorAll('[data-player]')];
+    try {
+      const states = await presenceMap(badges.map((badge) => badge.dataset.player));
+      if (!states || currentView !== viewVersion) return;
+      for (const badge of badges) updatePresence(badge, badge.dataset.role, states.get(badge.dataset.player));
+    } catch { /* Keep the last rendered status during a connection interruption. */ }
+  }
+
+  function identity(profile, presence, linked = false) {
+    const row = node('div', undefined, 'community-identity');
+    const heading = node('h3');
+    heading.append(linked ? playerLink(profile.id, profile.nickname) : profile.nickname);
+    const meta = node('small');
+    meta.dataset.player = profile.id;
+    meta.dataset.role = profile.role;
+    updatePresence(meta, profile.role, presence);
+    const about = node('div');
+    about.append(heading, meta);
+    row.append(photo(profile.avatar_url, '', 'community-avatar') || node('span', profile.nickname?.slice(0, 1) || '🌸', 'community-avatar'), about);
+    return row;
+  }
+
+  function medal(info, awardedAt) {
+    const tile = node('article', undefined, 'panel medal');
+    const glyph = node('span', medalIcons[info.icon] || '🏅', 'medal-icon');
+    glyph.setAttribute('aria-hidden', 'true');
+    if (/^#[\da-f]{6}$/i.test(info.color || '')) glyph.style.color = info.color;
+    const detail = node('div');
+    detail.append(node('h3', info.name), node('p', info.description || ''));
+    if (awardedAt) detail.append(node('small', time(awardedAt)));
+    tile.append(glyph, detail);
+    return tile;
+  }
+
+  function paging(page, more, go) {
+    const previous = button('Назад', () => go(page - 1));
+    const next = button('Дальше', () => go(page + 1));
+    previous.disabled = page === 0;
+    next.disabled = !more;
+    return actions(previous, node('small', `Страница ${page + 1}`), next);
+  }
+
+  function escapeFilter(text) { return text.replace(/[\\%_*]/g, '\\$&'); }
+
+  async function openProfiles(current, id) {
+    const target = $('profile-results');
+    $('club-heading').textContent = id ? 'Профиль игрока' : 'Профили игроков';
+    if (id) {
+      target.replaceChildren(message('Загрузка профиля…'));
+      if (!uuidPattern.test(id)) { target.replaceChildren(message('Профиль не найден.')); return; }
+      const [profile, presence, awards] = await Promise.all([
+        take(db.from('profiles').select(profileFields).eq('id', id).maybeSingle()),
+        presenceMap([id]),
+        take(db.from('user_achievements').select(`awarded_at,achievements(${achievementFields})`).eq('user_id', id).order('awarded_at', { ascending: false })),
+      ]);
+      if (!current()) return;
+      if (!profile) { target.replaceChildren(message('Профиль не найден.'), link('К списку игроков', '#club', 'player-link')); return; }
+      const details = panel(identity(profile, presence?.get(id)));
+      const banner = photo(profile.banner_url, 'Баннер профиля', 'community-banner');
+      if (banner) details.prepend(banner);
+      if (profile.clan) details.append(node('small', profile.clan));
+      if (profile.status) details.append(node('strong', profile.status));
+      if (profile.bio) details.append(node('p', profile.bio, 'community-text'));
+      const grid = node('div', undefined, 'community-grid');
+      for (const award of awards) if (award.achievements) grid.append(medal(award.achievements, award.awarded_at));
+      const controls = actions(link('Все профили', '#club', 'player-link'));
+      if (user?.id === profile.id) controls.append(link('Редактировать профиль', '#account', 'btn'));
+      target.replaceChildren(controls, details, node('h3', 'Достижения'), grid.childElementCount ? grid : message('У игрока пока нет наград.'));
+      return;
+    }
+
+    const controls = node('div', undefined, 'community-search');
+    const search = Object.assign(node('input'), { type: 'search', placeholder: 'Поиск по игровому нику', maxLength: 50 });
+    search.setAttribute('aria-label', 'Поиск по игровому нику');
+    controls.append(search);
+    const results = node('div', undefined, 'community-stack');
+    target.replaceChildren(controls, results);
+    let request = 0;
+    let debounce;
+    async function load(page) {
+      const version = ++request;
+      results.replaceChildren(message('Загрузка профилей…'));
+      try {
+        const size = 24;
+        let query = db.from('profiles').select(profileFields).order('nickname').order('id').range(page * size, (page + 1) * size);
+        if (search.value.trim()) query = query.ilike('nickname', `%${escapeFilter(search.value.trim())}%`);
+        const profiles = await take(query);
+        const visible = profiles.slice(0, size);
+        const presence = await presenceMap(visible.map((profile) => profile.id));
+        if (!current() || version !== request) return;
+        const grid = node('div', undefined, 'community-grid');
+        for (const profile of visible) grid.append(panel(identity(profile, presence?.get(profile.id), true)));
+        results.replaceChildren(visible.length ? grid : message('Игроки не найдены.'));
+        if (!user) results.append(link('Войти, чтобы увидеть, кто в сети', '#account', 'player-link'));
+        if (page || profiles.length > size) results.append(paging(page, profiles.length > size, load));
+      } catch (error) { if (current() && version === request) results.replaceChildren(message(errorText(error))); }
+    }
+    search.addEventListener('input', () => { request++; clearTimeout(debounce); debounce = setTimeout(() => load(0), 250); });
+    await load(0);
+  }
+
+  function authForms() {
+    const content = $('account-content');
+    const tab = (label, mode) => button(label, () => render(mode));
+    function render(mode = 'login') {
+      const register = mode === 'register';
+      const fields = [
+        makeField('Электронная почта', 'email', { type: 'email', autocomplete: 'email', required: true }),
+        makeField('Пароль', 'password', { type: 'password', autocomplete: register ? 'new-password' : 'current-password', required: true, minLength: register ? 8 : 0 }),
+      ];
+      const login = tab('Вход', 'login');
+      const signup = tab('Регистрация', 'register');
+      login.setAttribute('aria-pressed', String(!register));
+      signup.setAttribute('aria-pressed', String(register));
+      const authForm = form(fields, register ? 'Зарегистрироваться' : 'Войти', async (element) => {
+        const credentials = { email: value(element, 'email'), password: element.elements.password.value };
+        if (register) {
+          const confirmation = new URL(location.pathname, location.origin).href;
+          const result = await take(db.auth.signUp({ ...credentials, options: { emailRedirectTo: confirmation } }));
+          element.reset();
+          return result.session ? 'Аккаунт создан.' : 'Проверьте почту и подтвердите адрес по ссылке из письма.';
+        }
+        await take(db.auth.signInWithPassword(credentials));
+        return 'Вход выполнен.';
+      });
+      content.replaceChildren(panel(actions(login, signup), authForm));
+    }
+    content.className = 'community-narrow';
+    render();
+  }
+
+  async function openAccount(current) {
+    const content = $('account-content');
+    $('account-heading').textContent = user ? 'Мой аккаунт' : 'Аккаунт';
+    $('account-notice').hidden = !accountNotice;
+    $('account-notice').textContent = accountNotice;
+    accountNotice = '';
+    if (!user) { authForms(); return; }
+    const owner = user.id;
+    content.className = 'community-stack community-narrow';
+    content.replaceChildren(message('Загрузка аккаунта…'));
+    const profile = await take(db.from('profiles').select(profileFields).eq('id', owner).maybeSingle());
+    if (!current()) return;
+    if (!profile) throw { userText: 'Для аккаунта отсутствует запись профиля. Обратитесь к руководителю сайта.' };
+    const preview = node('div');
+    let presence;
+    const updatePreview = () => {
+      const banner = photo(profile.banner_url, 'Баннер профиля', 'community-banner');
+      preview.replaceChildren(identity(profile, presence));
+      if (banner) preview.prepend(banner);
+    };
+    updatePreview();
+    const presenceControl = node('div');
+    presenceControl.hidden = true;
+    const profileForm = form([
+      makeField('Игровой ник', 'nickname', { required: true, maxLength: 50, value: profile.nickname }),
+      fileField('Фото профиля (аватар), до 5 МБ', 'avatar'), fileField('Баннер, до 10 МБ', 'banner'),
+      makeField('Клан', 'clan', { maxLength: 80, value: profile.clan || '' }),
+      makeField('Статус', 'status', { maxLength: 120, value: profile.status || '' }),
+      makeField('О себе', 'bio', { maxLength: 1000, value: profile.bio || '' }, 'textarea'),
+      presenceControl,
+    ], 'Сохранить профиль', async (element) => {
+      const change = Object.fromEntries(['nickname', 'clan', 'status', 'bio'].map((key) => [key, value(element, key)]));
+      if (!change.nickname) throw { userText: 'Укажите игровой ник.' };
+      const presenceField = element.elements.namedItem('presence');
+      if (presenceField) change.show_presence = presenceField.checked;
+      const newImages = [];
+      const oldImages = [];
+      try {
+        for (const [name, bucket] of [['avatar', 'avatars'], ['banner', 'banners']]) {
+          const file = element.elements[name].files[0];
+          if (!file) continue;
+          const field = `${name}_url`;
+          const image = await upload(bucket, file, owner);
+          newImages.push(image);
+          oldImages.push({ bucket, path: storedPath(bucket, profile[field], owner) });
+          change[field] = image.url;
+        }
+        await take(db.from('profiles').update(change).eq('id', owner).select('id').single());
+      } catch (error) {
+        if (error.userText || error.httpStatus >= 400 && error.httpStatus < 500) await clean(newImages);
+        throw error;
+      }
+      Object.assign(profile, change);
+      if (presenceField && !change.show_presence) presence = 'hidden';
+      if (presenceField && change.show_presence && presence === 'hidden') presence = undefined;
+      updatePreview();
+      await clean(oldImages);
+      element.elements.avatar.value = '';
+      element.elements.banner.value = '';
+      return 'Профиль сохранён.';
+    });
+    const notice = node('p', '', 'form-notice');
+    notice.setAttribute('role', 'status');
+    content.replaceChildren(panel(preview, actions(playerLink(owner, 'Открыть профиль'), button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice, node('h3', 'Редактировать профиль'), profileForm));
+    presenceMap([owner]).then((states) => {
+      if (!current()) return;
+      presence = states?.get(owner);
+      if (presence) {
+        presenceControl.append(makeField('Показывать мой онлайн игрокам, вошедшим на сайт', 'presence', { type: 'checkbox', checked: presence !== 'hidden' }));
+        presenceControl.hidden = false;
+        updatePreview();
+      }
+    }).catch(() => { /* The profile form remains available if presence cannot load. */ });
+    const inbox = panel(node('h3', 'Уведомления'));
+    content.append(inbox);
+    try { await renderInbox(inbox, owner, current); }
+    catch (error) { if (current()) inbox.append(message(errorText(error))); }
+  }
+
+  async function refreshBadge() {
+    if (!db || !user) return;
+    const owner = user.id;
+    const result = await db.from('notifications').select('id', { head: true, count: 'exact' }).eq('user_id', owner).eq('is_read', false);
+    if (!result.error && user?.id === owner) $('account-link').textContent = result.count ? `Аккаунт (${result.count})` : 'Аккаунт';
+  }
+
+  async function renderInbox(target, owner, current, page = 0) {
+    const size = 20;
+    const rows = await take(db.from('notifications').select('id,title,message,type,is_read,created_at').eq('user_id', owner).order('created_at', { ascending: false }).order('id').range(page * size, (page + 1) * size));
+    if (!current()) return;
+    const feedback = node('p', '', 'form-notice');
+    feedback.setAttribute('role', 'status');
+    const go = (next) => renderInbox(target, owner, current, next).catch((error) => { feedback.textContent = errorText(error); });
+    const mark = async (id) => {
+      let query = db.from('notifications').update({ is_read: true }).eq('user_id', owner).eq('is_read', false);
+      if (id) query = query.eq('id', id);
+      await take(query);
+      await Promise.all([go(page), refreshBadge()]);
+    };
+    target.replaceChildren(node('h3', 'Уведомления'), feedback);
+    if (!rows.length) target.append(message('Уведомлений пока нет.'));
+    for (const row of rows.slice(0, size)) {
+      const card = panel(node('strong', row.title), node('p', row.message), node('small', time(row.created_at)));
+      if (!row.is_read) {
+        card.classList.add('community-unread');
+        card.append(actions(button('Прочитано', (clicked) => withButton(clicked, () => mark(row.id), feedback))));
+      }
+      target.append(card);
+    }
+    if (rows.length) target.append(actions(button('Отметить все прочитанными', (clicked) => withButton(clicked, () => mark(), feedback))));
+    if (page || rows.length > size) target.append(paging(page, rows.length > size, go));
+  }
+
+  async function openJoin(current) {
+    const target = $('join-content');
+    if (!user) { target.replaceChildren(link('Войти и подать заявку', '#account', 'btn secondary')); return; }
+    const owner = user.id;
+    const [profile, rows] = await Promise.all([
+      take(db.from('profiles').select('nickname').eq('id', owner).maybeSingle()),
+      take(db.from('clan_applications').select('id,status,admin_comment,created_at').eq('user_id', owner).order('created_at', { ascending: false }).limit(10)),
+    ]);
+    if (!current()) return;
+    target.replaceChildren();
+    if (rows.length) {
+      const history = panel(node('strong', 'Последние заявки'));
+      for (const row of rows) {
+        history.append(node('small', `${statusLabels[row.status] || row.status} · ${time(row.created_at)}`));
+        if (row.admin_comment) history.append(node('p', row.admin_comment, 'community-text'));
+      }
+      target.append(history);
+    }
+    if (rows.some((row) => ['pending', 'accepted'].includes(row.status))) return;
+    const apply = form([
+      makeField('Игровой ник', 'nickname', { required: true, maxLength: 50, value: profile?.nickname || '' }),
+      makeField('Возраст', 'age', { type: 'number', min: 1, max: 120, required: true }),
+      makeField('Ник в Discord', 'discord', { maxLength: 80 }),
+      makeField('Игровой опыт', 'experience', { maxLength: 1000 }, 'textarea'),
+      makeField('Почему хотите вступить?', 'reason', { required: true, maxLength: 2000 }, 'textarea'),
+    ], 'Отправить заявку', async (element) => {
+      const fields = ['nickname', 'discord', 'experience', 'reason'];
+      const record = Object.fromEntries(fields.map((key) => [key, value(element, key)]));
+      record.age = Number(value(element, 'age'));
+      await take(db.from('clan_applications').insert(record));
+      await openJoin(current);
+      return 'Заявка отправлена.';
+    });
+    target.append(apply);
+  }
+
+  function commentsFor(postId) {
+    const details = node('details', undefined, 'community-comments');
+    const target = node('div');
+    details.append(node('summary', 'Комментарии'), target);
+    let expandedBefore = false;
+    let page = 0;
+    const size = 15;
+    async function load(next = 0) {
+      const rows = await take(db.from('gallery_comments').select('id,user_id,content,created_at').eq('post_id', postId).order('created_at', { ascending: false }).order('id').range(next * size, (next + 1) * size));
+      const visible = rows.slice(0, size);
+      const names = await nameMap(visible.map((row) => row.user_id));
+      const feedback = node('p', '', 'form-notice');
+      feedback.setAttribute('role', 'status');
+      page = next;
+      target.replaceChildren(feedback);
+      if (!visible.length) target.append(message('Комментариев пока нет.'));
+      for (const row of visible) {
+        const article = node('article');
+        article.append(playerLink(row.user_id, names.get(row.user_id)), node('small', ` · ${time(row.created_at)}`), node('p', row.content, 'community-text'));
+        if (user?.id === row.user_id || staff) article.append(actions(button('Удалить комментарий', (clicked) => withButton(clicked, async () => {
+          if (!confirm('Удалить этот комментарий?')) return;
+          await take(db.from('gallery_comments').delete().eq('id', row.id).select('id').single());
+          await load(visible.length === 1 && page ? page - 1 : page);
+        }, feedback))));
+        target.append(article);
+      }
+      if (page || rows.length > size) target.append(paging(page, rows.length > size, (next) => load(next).catch((error) => { feedback.textContent = errorText(error); })));
+      if (user) target.append(form([
+        makeField('Комментарий', 'comment', { maxLength: 1000, required: true }, 'textarea'),
+      ], 'Отправить', async (element) => {
+        const content = value(element, 'comment');
+        if (!content) throw { userText: 'Введите комментарий.' };
+        await take(db.from('gallery_comments').insert({ post_id: postId, content }));
+        await load();
+        return 'Комментарий добавлен.';
+      }));
+    }
+    details.addEventListener('toggle', () => {
+      if (!details.open || expandedBefore) return;
+      expandedBefore = true;
+      target.replaceChildren(message('Загрузка комментариев…'));
+      load().catch((error) => { expandedBefore = false; target.replaceChildren(message(errorText(error))); });
+    });
+    return details;
+  }
+
+  async function openGallery(current) {
+    const uploader = $('gallery-upload');
+    const results = $('gallery-results');
+    uploader.replaceChildren();
+    results.className = 'community-stack';
+    let request = 0;
+    if (user) {
+      const owner = user.id;
+      const uploadForm = form([
+        fileField('Фото, до 10 МБ', 'image', true),
+        makeField('Подпись', 'caption', { maxLength: 1000 }, 'textarea'),
+      ], 'Опубликовать фото', async (element) => {
+        const image = await upload('gallery', element.elements.image.files[0], owner);
+        try { await take(db.from('gallery_posts').insert({ image_url: image.url, caption: value(element, 'caption') })); }
+        catch (error) {
+          if (error.httpStatus >= 400 && error.httpStatus < 500) await clean([image]);
+          throw error;
+        }
+        element.reset();
+        await load(0);
+        return 'Фото опубликовано.';
+      });
+      uploader.append(panel(uploadForm));
+    } else uploader.append(actions(link('Войти, чтобы добавить фото, лайк или комментарий', '#account', 'player-link')));
+
+    async function load(page) {
+      const version = ++request;
+      results.replaceChildren(message('Загрузка галереи…'));
+      try {
+        const size = 12;
+        const rows = await take(db.from('gallery_posts').select('id,user_id,image_url,caption,created_at,gallery_likes(count)').order('created_at', { ascending: false }).order('id').range(page * size, (page + 1) * size));
+        const visible = rows.slice(0, size);
+        const owner = user?.id;
+        const [names, myLikes] = await Promise.all([
+          nameMap(visible.map((post) => post.user_id)),
+          owner && visible.length ? take(db.from('gallery_likes').select('post_id').eq('user_id', owner).in('post_id', visible.map((post) => post.id))) : [],
+        ]);
+        if (!current() || version !== request) return;
+        const likedIds = new Set(myLikes.map((like) => like.post_id));
+        const grid = node('div', undefined, 'community-grid gallery-grid');
+        for (const post of visible) {
+          const card = node('article', undefined, 'panel community-stack');
+          const image = photo(post.image_url, post.caption || 'Фото из галереи клана', 'community-photo');
+          if (image) card.append(image);
+          if (post.caption) card.append(node('p', post.caption, 'community-text'));
+          card.append(actions(playerLink(post.user_id, names.get(post.user_id)), node('small', time(post.created_at))));
+          const feedback = node('p', '', 'form-notice');
+          feedback.setAttribute('role', 'status');
+          let count = post.gallery_likes?.[0]?.count ?? 0;
+          let liked = likedIds.has(post.id);
+          const likeButton = button('', (clicked) => withButton(clicked, async () => {
+            if (liked) await take(db.from('gallery_likes').delete().eq('post_id', post.id).eq('user_id', owner));
+            else {
+              const result = await db.from('gallery_likes').insert({ post_id: post.id });
+              if (result.error && result.error.code !== '23505') throw result.error;
+            }
+            liked = !liked;
+            count = Math.max(0, count + (liked ? 1 : -1));
+            showLikes();
+            const total = await db.from('gallery_likes').select('post_id', { head: true, count: 'exact' }).eq('post_id', post.id);
+            if (!total.error && Number.isFinite(total.count)) { count = total.count; showLikes(); }
+          }, feedback));
+          function showLikes() {
+            likeButton.textContent = `♥ ${count}`;
+            likeButton.setAttribute('aria-label', `${liked ? 'Убрать лайк' : 'Поставить лайк'}. Лайков: ${count}`);
+            likeButton.setAttribute('aria-pressed', String(liked));
+          }
+          showLikes();
+          const controls = actions(owner ? likeButton : node('small', `♥ ${count}`));
+          if (owner && (owner === post.user_id || staff)) controls.append(button('Удалить публикацию', (clicked) => withButton(clicked, async () => {
+            if (!confirm('Удалить публикацию вместе с лайками и комментариями?')) return;
+            await take(db.from('gallery_posts').delete().eq('id', post.id).select('id').single());
+            if (owner === post.user_id) await clean([{ bucket: 'gallery', path: storedPath('gallery', post.image_url, owner) }]);
+            await load(visible.length === 1 && page ? page - 1 : page);
+          }, feedback)));
+          card.append(controls, feedback, commentsFor(post.id));
+          grid.append(card);
+        }
+        results.replaceChildren(visible.length ? grid : message('В галерее пока нет фотографий.'));
+        if (page || rows.length > size) results.append(paging(page, rows.length > size, load));
+      } catch (error) { if (current() && version === request) results.replaceChildren(message(errorText(error))); }
+    }
+    await load(0);
+  }
+
+  async function loadNews() {
+    if (!db) return;
+    try {
+      const rows = await take(db.from('clan_news').select(newsFields).order('created_at', { ascending: false }).limit(20));
+      $('community-news').replaceChildren(...rows.map((row) => {
+        const item = node('article', undefined, 'panel newsitem');
+        item.dataset.cat = newsCategories.includes(row.category) ? row.category : 'Общее';
+        item.append(node('div', `${row.category} · ${time(row.created_at)}`, 'eyebrow'), node('h2', row.title), node('p', row.content, 'community-text'));
+        return item;
+      }));
+      window.filterNews();
+    } catch { /* v9 news remain available independently of Supabase. */ }
+  }
+
+  function applicationsPanel(current) {
+    const target = node('div', undefined, 'community-stack');
+    const status = selectField('Статус заявки', 'filter', [['all', 'Все'], ...Object.entries(statusLabels)], 'pending');
+    const filter = node('div', undefined, 'community-form');
+    filter.append(status);
+    const list = node('div', undefined, 'community-stack');
+    target.append(panel(node('h3', 'Заявки в клан'), filter), list);
+    let request = 0;
+    async function load(page = 0) {
+      const version = ++request;
+      const size = 15;
+      list.replaceChildren(message('Загрузка заявок…'));
+      try {
+        let query = db.from('clan_applications').select(applicationFields).order('created_at', { ascending: false }).order('id').range(page * size, (page + 1) * size);
+        const state = status.lastChild.value;
+        if (state !== 'all') query = query.eq('status', state);
+        const rows = await take(query);
+        if (!current() || version !== request) return;
+        list.replaceChildren();
+        if (!rows.length) list.append(message('Заявок в этой категории нет.'));
+        for (const row of rows.slice(0, size)) {
+          const card = panel(playerLink(row.user_id, row.nickname), node('small', `${statusLabels[row.status]} · ${time(row.created_at)} · Возраст ${row.age}`));
+          if (row.discord) card.append(node('p', `Discord — ${row.discord}`));
+          if (row.experience) card.append(node('p', `Опыт — ${row.experience}`, 'community-text'));
+          card.append(node('p', row.reason, 'community-text'));
+          if (row.status === 'pending') card.append(form([
+            selectField('Решение', 'decision', [['accepted', 'Принять'], ['rejected', 'Отклонить']]),
+            makeField('Комментарий для игрока', 'comment', { maxLength: 1000 }, 'textarea'),
+          ], 'Сохранить решение', async (element) => {
+            const decision = value(element, 'decision');
+            const updated = await take(db.from('clan_applications').update({ status: decision, admin_comment: value(element, 'comment') }).eq('id', row.id).eq('status', 'pending').select('id').maybeSingle());
+            if (!updated) throw { userText: 'Заявку уже рассмотрели. Обновите список.' };
+            await load(page && rows.length === 1 ? page - 1 : page);
+            return 'Решение сохранено.';
+          }));
+          else if (row.admin_comment) card.append(node('p', row.admin_comment, 'community-text'));
+          list.append(card);
+        }
+        if (page || rows.length > size) list.append(paging(page, rows.length > size, load));
+      } catch (error) { if (current() && version === request) list.replaceChildren(message(errorText(error))); }
+    }
+    status.lastChild.addEventListener('change', () => load());
+    load();
+    return target;
+  }
+
+  async function awardsPanel(current) {
+    const catalog = await take(db.from('achievements').select(achievementFields).order('id'));
+    if (!current()) return null;
+    if (!catalog.length) return panel(node('h3', 'Достижения'), message('Каталог наград пока пуст.'));
+    const formContainer = node('div');
+    const searchResults = node('div');
+    const search = form([makeField('Поиск игрока по нику', 'nickname', { maxLength: 50, required: true })], 'Найти', async (element) => {
+      const rows = await take(db.from('profiles').select('id,nickname').ilike('nickname', `%${escapeFilter(value(element, 'nickname'))}%`).order('nickname').order('id').limit(31));
+      if (!rows.length) { searchResults.replaceChildren(message('Игроки не найдены.')); return ''; }
+      const options = rows.slice(0, 30).map((player) => [player.id, `${player.nickname} · ${player.id.slice(0, 8)}`]);
+      const grant = form([
+        selectField('Игрок', 'player', options),
+        selectField('Награда', 'achievement', catalog.map((award) => [String(award.id), award.name])),
+        selectField('Действие', 'operation', [['award', 'Выдать'], ['remove', 'Снять']]),
+      ], 'Применить', async (action) => {
+        const user_id = value(action, 'player');
+        const achievement_id = Number(value(action, 'achievement'));
+        if (value(action, 'operation') === 'award') {
+          await take(db.from('user_achievements').insert({ user_id, achievement_id }));
+          return 'Награда выдана.';
+        }
+        const removed = await take(db.from('user_achievements').delete().eq('user_id', user_id).eq('achievement_id', achievement_id).select('achievement_id').maybeSingle());
+        return removed ? 'Награда снята.' : 'У игрока нет этой награды.';
+      });
+      searchResults.replaceChildren(grant);
+      return rows.length > 30 ? 'Показаны первые 30 игроков. Уточните запрос при необходимости.' : `Найдено игроков: ${rows.length}.`;
+    });
+    formContainer.append(search, searchResults);
+    return panel(node('h3', 'Достижения'), formContainer);
+  }
+
+  async function adminNews(target, current) {
+    const list = node('div', undefined, 'community-stack');
+    async function load() {
+      const rows = await take(db.from('clan_news').select(newsFields).order('created_at', { ascending: false }).limit(20));
+      if (!current()) return;
+      list.replaceChildren();
+      for (const row of rows) {
+        const notice = node('p', '', 'form-notice');
+        notice.setAttribute('role', 'status');
+        list.append(panel(node('h3', row.title), node('small', time(row.created_at)), actions(button('Удалить новость', (clicked) => withButton(clicked, async () => {
+          if (!confirm('Удалить эту новость с сайта?')) return;
+          await take(db.from('clan_news').delete().eq('id', row.id).select('id').single());
+          await Promise.all([load(), loadNews()]);
+        }, notice))), notice));
+      }
+    }
+    const editor = form([
+      makeField('Заголовок', 'title', { maxLength: 200, required: true }),
+      selectField('Категория', 'category', newsCategories.map((category) => [category, category])),
+      makeField('Текст новости', 'content', { maxLength: 10000, required: true }, 'textarea'),
+    ], 'Опубликовать новость', async (element) => {
+      const title = value(element, 'title');
+      const content = value(element, 'content');
+      if (!title || !content) throw { userText: 'Заполните заголовок и текст.' };
+      await take(db.from('clan_news').insert({ title, content, category: value(element, 'category') }));
+      element.reset();
+      await Promise.all([load(), loadNews()]);
+      return 'Новость опубликована.';
+    });
+    target.append(panel(node('h3', 'Новости'), editor, list));
+    await load();
+  }
+
+  async function openAdmin(current) {
+    const target = $('admin-content');
+    if (!staff) {
+      target.replaceChildren(message('Панель доступна лидеру и командиру клана.'));
+      if (!user) target.append(link('Войти', '#account', 'btn secondary'));
+      return;
+    }
+    target.className = 'community-stack';
+    const awards = node('div');
+    const news = node('div');
+    target.replaceChildren(applicationsPanel(current), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
+    await Promise.all([
+      awardsPanel(current).then((panel) => { if (panel) awards.replaceChildren(panel); }).catch((error) => { if (current()) awards.replaceChildren(message(errorText(error))); }),
+      adminNews(news, current).catch((error) => { if (current()) news.append(message(errorText(error))); }),
+    ]);
+  }
+
+  async function routeCommunity() {
+    const [page, id] = location.hash.slice(1).split('/');
+    const version = ++viewVersion;
+    const current = () => version === viewVersion;
+    const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content' }[page];
+    if (!target) return;
+    if (!db) {
+      $(target).replaceChildren(message('Клиент Supabase не загрузился. Перезагрузите страницу.'));
+      return;
+    }
+    if (!ready && ['join', 'account', 'admin'].includes(page)) {
+      $(target).replaceChildren(message('Проверка входа…'));
+      return;
+    }
+    try {
+      if (page === 'join') await openJoin(current);
+      else if (page === 'club') await openProfiles(current, id);
+      else if (page === 'gallery') await openGallery(current);
+      else if (page === 'account') {
+        await openAccount(current);
+        if (!user && authIssue) {
+          $('account-notice').hidden = false;
+          $('account-notice').textContent = authIssue;
+        }
+      } else if (page === 'admin') await openAdmin(current);
+    } catch (error) {
+      if (current()) $(target).replaceChildren(message(errorText(error)));
+    }
+  }
+
+  async function setSession(session) {
+    const next = session?.user || null;
+    if (ready && user?.id === next?.id) return;
+    const version = ++authVersion;
+    ready = false;
+    user = next;
+    staff = false;
+    $('admin-link').hidden = true;
+    $('account-link').textContent = next ? 'Аккаунт' : 'Войти';
+    if (next) {
+      authIssue = '';
+      const result = await db.rpc('is_staff');
+      if (version !== authVersion) return;
+      staff = !result.error && result.data === true;
+      $('admin-link').hidden = !staff;
+      await heartbeat();
+      if (version !== authVersion) return;
+      refreshBadge();
+    }
+    ready = true;
+    routeCommunity();
+  }
+
+  window.addEventListener('hashchange', routeCommunity);
+  if (!db) { routeCommunity(); return; }
+  if (confirmation.has('error')) {
+    history.replaceState(null, '', `${location.pathname}${location.search}#account`);
+    authIssue = 'Ссылка подтверждения недействительна или истекла. Запросите новое письмо через регистрацию.';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }
+  db.auth.onAuthStateChange((_event, session) => {
+    setTimeout(() => {
+      if (session && signupReturn) {
+        signupReturn = false;
+        accountNotice = 'Почта подтверждена. Заполните игровой профиль.';
+        history.replaceState(null, '', `${location.pathname}${location.search}#account`);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
+      setSession(session);
+    }, 0);
+  });
+  const refreshActivity = async () => { await heartbeat(); await Promise.all([refreshPresence(), refreshBadge()]); };
+  setInterval(refreshActivity, 45_000);
+  let hidden = document.hidden;
+  document.addEventListener('visibilitychange', () => {
+    if (hidden && !document.hidden) refreshActivity();
+    hidden = document.hidden;
+  });
+  routeCommunity();
+  loadNews();
+})();
