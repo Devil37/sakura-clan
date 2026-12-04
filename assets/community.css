@@ -55,3 +55,5 @@
   #nav.open { max-height: max(12rem, calc(100dvh - 8rem)); overflow-y: auto; }
   #nav.open a { flex-shrink: 0; }
 }
+
+.rpo-profile-stats { margin: 1rem 0; }
