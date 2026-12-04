@@ -16,6 +16,9 @@
   const newsCategories = ['Объявление', 'Турнир', 'Итоги недели', 'Общее'];
   const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' });
   const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  const rpoIdPattern = /^[1-9]\d{0,17}$/;
+  const rpoOrigin = 'https://rpogaming.ru';
+  const rpoMetrics = [['exp', 'Опыт', ' EXP'], ['kd', 'K/D', ''], ['win', 'Победы', '%'], ['head', 'Хедшоты', '%']];
   const imageTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const $ = (id) => document.getElementById(id);
   const value = (form, name) => form.elements[name].value.trim();
@@ -26,6 +29,7 @@
   let authVersion = 0;
   let authIssue = '';
   let accountNotice = '';
+  let refreshRpoStats;
 
   function node(tag, content, className) {
     const element = document.createElement(tag);
@@ -174,6 +178,141 @@
     return link(name || 'Игрок', `#club/${id}`, 'player-link');
   }
 
+  function parseRpoId(input) {
+    let id = input;
+    if (!/^\d+$/.test(id)) {
+      try {
+        const parsed = new URL(/^rpogaming\.ru\//i.test(input) ? `https://${input}` : input);
+        if (parsed.hostname !== 'rpogaming.ru' || !['http:', 'https:'].includes(parsed.protocol) || parsed.port || parsed.username || parsed.password) return null;
+        id = parsed.pathname.match(/^\/(?:public\/)?profile\/(\d+)\/?$/)?.[1] || '';
+      } catch { return null; }
+    }
+    id = id.replace(/^0+/, '');
+    return rpoIdPattern.test(id) ? id : null;
+  }
+
+  function rpoLink(id) {
+    const anchor = link('Открыть профиль в RPO Fire ↗', `${rpoOrigin}/public/profile/${id}`, 'player-link');
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    return anchor;
+  }
+
+  async function linkedRpoId(profileId) {
+    const row = await take(db.from('profiles').select('rpo_player_id').eq('id', profileId).maybeSingle());
+    return typeof row?.rpo_player_id === 'string' && rpoIdPattern.test(row.rpo_player_id) ? row.rpo_player_id : null;
+  }
+
+  function rpoSettings(owner, current) {
+    const heading = node('h3', 'Профиль RPO Fire');
+    const status = node('p', 'Загрузка привязки…', 'form-notice');
+    status.setAttribute('role', 'status');
+    const holder = panel(heading, status);
+
+    linkedRpoId(owner).then((id) => {
+      if (!current()) return;
+      const linked = actions();
+      let saving = false;
+      const editor = form([
+        makeField('Ссылка на профиль или ID игрока RPO', 'rpo', { type: 'text', maxLength: 250, autocomplete: 'off', required: true, value: id || '' }),
+      ], 'Сохранить привязку', async (element) => {
+        const next = parseRpoId(value(element, 'rpo'));
+        if (!next) throw { userText: 'Введите ID игрока или ссылку на профиль с сайта rpogaming.ru.' };
+        await save(next);
+        return 'Профиль RPO привязан.';
+      });
+
+      const unlink = button('Отвязать профиль', (clicked) => withButton(clicked, async () => {
+        await save(null);
+        if (current()) status.textContent = 'Привязка удалена.';
+      }, status));
+      function show(id) {
+        editor.elements.rpo.value = id || '';
+        linked.replaceChildren(...(id ? [rpoLink(id), unlink] : []));
+        linked.hidden = !id;
+      }
+      async function save(next) {
+        if (saving) throw { userText: 'Дождитесь сохранения профиля RPO.' };
+        saving = true;
+        status.textContent = '';
+        try {
+          const row = await take(db.from('profiles').update({ rpo_player_id: next }).eq('id', owner).select('rpo_player_id').single());
+          if (current()) show(row.rpo_player_id);
+        } finally { saving = false; }
+      }
+      status.textContent = '';
+      holder.append(node('small', 'Ссылка и статистика будут видны в вашем профиле.'), linked, editor);
+      show(id);
+    }).catch((error) => {
+      if (!current()) return;
+      status.textContent = ['42703', 'PGRST204'].includes(error.code)
+        ? 'Привязка появится после настройки базы сайта.'
+        : errorText(error);
+    });
+    return holder;
+  }
+
+  async function attachRpoStats(profileId, target, current) {
+    const id = await linkedRpoId(profileId).catch(() => null);
+    if (!id || !current()) return;
+
+    const info = node('small', 'Загрузка статистики…');
+    info.setAttribute('role', 'status');
+    const metrics = node('div', undefined, 'stats');
+    target.replaceChildren(panel(node('h3', 'Статистика RPO Fire'), actions(rpoLink(id), node('small', 'Профиль указан игроком')), metrics, info));
+    target.hidden = false;
+    const cacheKey = `sakura-rpo-profile-${id}`;
+    const isPlayerStats = (data) => data?.id === id && Number.isFinite(data.exp) && Number.isFinite(Date.parse(data.updated));
+    let last;
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey));
+      if (isPlayerStats(cached)) last = cached;
+    } catch { /* Local storage can be unavailable in a private or local preview. */ }
+    let loading = false;
+
+    async function refresh() {
+      if (loading || !current()) return;
+      loading = true;
+      let fresh = false;
+      try {
+        const response = await fetch(`./api/rpo-profile?id=${id}`);
+        if (response.ok) {
+          const data = await response.json();
+          if (isPlayerStats(data) && (!last || Date.parse(data.updated) >= Date.parse(last.updated))) {
+            last = data;
+            fresh = true;
+            try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {}
+          }
+        }
+      } catch { /* The stored snapshot can still be used. */ }
+      if (!fresh) {
+        try {
+          const response = await fetch('./data/stats.json', { cache: 'no-cache' });
+          if (response.ok) {
+            const snapshot = await response.json();
+            const player = snapshot.players?.find((row) => row.path === `/profile/${id}` || row.path === `/public/profile/${id}`);
+            const snapshotTime = Date.parse(snapshot.updated);
+            if (player && Number.isFinite(snapshotTime) && (!last || snapshotTime > Date.parse(last.updated)) && rpoMetrics.some(([key]) => Number.isFinite(player[key]))) {
+              last = { ...player, updated: snapshot.updated };
+            }
+          }
+        } catch { /* A player outside the saved roster may have no snapshot. */ }
+      }
+      loading = false;
+      if (!current()) return;
+      if (!last) { info.textContent = 'Статистика RPO Fire пока недоступна.'; return; }
+      metrics.replaceChildren(...rpoMetrics.map(([key, label, suffix]) => {
+        const tile = node('div', undefined, 'tile');
+        const value = Number.isFinite(last[key]) ? `${last[key].toLocaleString('ru-RU')}${suffix}` : '—';
+        tile.append(node('span', label), node('strong', value));
+        return tile;
+      }));
+      info.textContent = `${fresh ? 'Данные RPO Fire' : 'Последние сохранённые данные'} · ${time(last.updated)}`;
+    }
+    refreshRpoStats = refresh;
+    await refresh();
+  }
+
   async function nameMap(ids) {
     if (!ids.length) return new Map();
     const rows = await take(db.from('profiles').select('id,nickname').in('id', [...new Set(ids)]));
@@ -267,7 +406,10 @@
       for (const award of awards) if (award.achievements) grid.append(medal(award.achievements, award.awarded_at));
       const controls = actions(link('Все профили', '#club', 'player-link'));
       if (user?.id === profile.id) controls.append(link('Редактировать профиль', '#account', 'btn'));
-      target.replaceChildren(controls, details, node('h3', 'Достижения'), grid.childElementCount ? grid : message('У игрока пока нет наград.'));
+      const rpo = node('div', undefined, 'rpo-profile-stats');
+      rpo.hidden = true;
+      target.replaceChildren(controls, details, rpo, node('h3', 'Достижения'), grid.childElementCount ? grid : message('У игрока пока нет наград.'));
+      attachRpoStats(profile.id, rpo, current);
       return;
     }
 
@@ -394,7 +536,9 @@
     });
     const notice = node('p', '', 'form-notice');
     notice.setAttribute('role', 'status');
-    content.replaceChildren(panel(preview, actions(playerLink(owner, 'Открыть профиль'), button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice, node('h3', 'Редактировать профиль'), profileForm));
+    const profileHeader = panel(preview, actions(playerLink(owner, 'Открыть профиль'), button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice);
+    const inbox = panel(node('h3', 'Уведомления'));
+    content.replaceChildren(profileHeader, rpoSettings(owner, current), panel(node('h3', 'Редактировать профиль'), profileForm), inbox);
     presenceMap([owner]).then((states) => {
       if (!current()) return;
       presence = states?.get(owner);
@@ -404,8 +548,6 @@
         updatePreview();
       }
     }).catch(() => { /* The profile form remains available if presence cannot load. */ });
-    const inbox = panel(node('h3', 'Уведомления'));
-    content.append(inbox);
     try { await renderInbox(inbox, owner, current); }
     catch (error) { if (current()) inbox.append(message(errorText(error))); }
   }
@@ -755,6 +897,7 @@
   async function routeCommunity() {
     const [page, id] = location.hash.slice(1).split('/');
     const version = ++viewVersion;
+    refreshRpoStats = undefined;
     const current = () => version === viewVersion;
     const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content' }[page];
     if (!target) return;
@@ -825,6 +968,7 @@
   });
   const refreshActivity = async () => { await heartbeat(); await Promise.all([refreshPresence(), refreshBadge()]); };
   setInterval(refreshActivity, 45_000);
+  setInterval(() => { if (!document.hidden) refreshRpoStats?.(); }, 300_000);
   let hidden = document.hidden;
   document.addEventListener('visibilitychange', () => {
     if (hidden && !document.hidden) refreshActivity();
