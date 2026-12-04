@@ -1,0 +1,9 @@
+{
+  "name": "sakura-clan",
+  "version": "10.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node scripts/preview.js" },
+  "dependencies": { "cheerio": "1.0.0" },
+  "engines": { "node": "22.x" }
+}
