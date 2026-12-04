@@ -15,9 +15,9 @@ const server = createServer(async (request, response) => {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    if (pathname === '/api/clan') {
+    if (pathname === '/api/clan' || pathname === '/api/rpo-profile') {
       try {
-        const { default: handler } = await import('../api/clan.js');
+        const { default: handler } = await (pathname === '/api/clan' ? import('../api/clan.js') : import('../api/rpo-profile.js'));
         await handler(request, {
           setHeader: (key, value) => response.setHeader(key, value),
           status: (code) => ({ json: (value) => response.writeHead(code, { 'Content-Type': types['.json'] }).end(JSON.stringify(value)) }),

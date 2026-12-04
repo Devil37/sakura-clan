@@ -26,6 +26,7 @@
 .community h3 { margin: .35rem 0 .7rem; overflow-wrap: anywhere; }
 .community p, #community-news p { overflow-wrap: anywhere; }
 .community a.player-link { color: #ff91bb; text-decoration: underline; text-underline-offset: 3px; }
+.rpo-profile-stats { margin: 1rem 0; }
 .community-banner { display: block; width: 100%; height: clamp(105px, 22vw, 200px); object-fit: cover; border-radius: 12px; background: #2b1727; }
 .community-avatar { width: 3rem; height: 3rem; object-fit: cover; border-radius: 14px; background: #372032; display: grid; place-items: center; color: #ff91bb; font-weight: 800; }
 .community-identity { display: flex; gap: .8rem; align-items: center; }

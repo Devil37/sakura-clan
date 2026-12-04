@@ -15,6 +15,12 @@ export function parsePlayer(html) {
   };
 }
 
+export async function readPlayer(id) {
+  const stats = parsePlayer(await readRpoPage(`/public/profile/${id}`));
+  if (!Number.isFinite(stats.exp) || stats.exp < 0) throw new Error('RPO: страница игрока не содержит статистику.');
+  return stats;
+}
+
 export async function collect() {
   const clan = parse(await readRpoPage(clanPath));
   const players = [];
@@ -22,7 +28,7 @@ export async function collect() {
     let stats = {};
     const canonical = profilePath(path);
     if (canonical) {
-      try { stats = parsePlayer(await readRpoPage(`/public${canonical}`)); }
+      try { stats = await readPlayer(canonical.split('/').at(-1)); }
       catch (error) { console.warn(`RPO ${canonical}:`, error.message); }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
