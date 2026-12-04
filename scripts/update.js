@@ -1,0 +1,3 @@
+import {collect} from '../api/collect.js';import fs from 'node:fs';
+const d=await collect();let history=[];try{history=JSON.parse(fs.readFileSync('data/history.json','utf8'))}catch{};history.push(d);history=history.filter(x=>Date.parse(x.updated)>Date.now()-35*86400000);fs.writeFileSync('data/history.json',JSON.stringify(history));
+const target=Date.now()-7*86400000;const base=history.filter(x=>Date.parse(x.updated)<=target).at(-1);const weekly=base?d.players.flatMap(p=>{const old=base.players.find(x=>x.path&&x.path===p.path);return old&&Number.isFinite(p.exp)&&Number.isFinite(old.exp)&&p.exp>=old.exp?[{name:p.name,gain:p.exp-old.exp}]:[]}).sort((a,b)=>b.gain-a.gain):[];fs.writeFileSync('data/stats.json',JSON.stringify({...d,weekly,baseline:base?.updated??null}));
