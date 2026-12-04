@@ -1,14 +1,82 @@
 import * as cheerio from 'cheerio';
-export function parse(html){
- const $=cheerio.load(html), clean=s=>s.replace(/\s+/g,' ').trim();
- const body=clean($('body').text().replace(/\s+/g,' '));
- const spaced=clean($('body').find('*').contents().filter((_,n)=>n.type==='text').map((_,n)=>n.data).get().join(' '));
- const num=s=>Number(s.replace(/\s/g,''));
- const get=(re)=>{const m=spaced.match(re)||body.match(re);if(!m)throw Error('Missing '+re);return m[1];};
- const roster=[];
- $('tr').each((_,tr)=>{const cells=$(tr).find('td').map((_,td)=>clean($(td).text())).get();if(cells.length<4||!/^\d+$/.test(cells[0])||!/^\d[\d ]*$/.test(cells[3]))return; const role=({Leader:'Лидер',Commander:'Командир',Member:'Участник'})[cells[2]]||cells[2];const href=$(tr).find('a[href*="/profile/"]').attr("href"); roster.push([cells[1],role,num(cells[3]),href ? new URL(href,"https://rpogaming.ru").pathname : null]);});
- const count=num(get(/(?:Clan roster|Состав клана)\s*(\d+)/i));
- if(!roster.length||roster.length!==count||new Set(roster.map(r=>r[0])).size!==count)throw Error('Incomplete roster');
- return {roster,count,rank:num(get(/(?:Place in ranking|Место в рейтинге)\s*#?\s*(\d+)/i)),activity:num(get(/(?:Activity|Активность)\s*(\d+(?: \d{3})*)/i)),level:get(/(?:Level|Уровень)\s*([A-ZА-Я][+\-]?)/i),wins:num(get(/(?:Wins|Победы|Побед)\s*(\d+)/i)),losses:num(get(/(?:Loses|Losses|Поражения|Поражений)\s*(\d+)/i)),rate:num(get(/(?:Win Rate|Процент побед)\s*(\d+)\s*%/i)),founded:get(/(?:Founded|Основан[а-я]*)\s*(\d{2}\.\d{2}\.\d{4})/i),updated:new Date().toISOString()};
+
+const rpoOrigin = 'https://rpogaming.ru';
+export const clanPath = '/public/clan/4031';
+
+export async function readRpoPage(path, timeoutMs = 10_000) {
+  const response = await fetch(new URL(path, rpoOrigin), {
+    headers: { Accept: 'text/html', 'Accept-Language': 'ru,en;q=0.5', 'User-Agent': 'Sakura-Clan (+https://sakura-clan.vercel.app/)' },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) throw new Error('RPO HTTP ' + response.status);
+  const html = await response.text();
+  if (/<title[^>]*>[^<]*(?:проверка пользователя|user verification|killbot)/i.test(html)) {
+    throw new Error('RPO показал страницу проверки посетителя.');
+  }
+  return html;
 }
-export default async function handler(req,res){try{const r=await fetch('https://rpogaming.ru/clan/4031',{headers:{'Accept-Language':'en-US,en;q=0.9','User-Agent':'SAKURA community website'},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('RPO '+r.status);const data=parse(await r.text());res.setHeader('Cache-Control','public, s-maxage=300, stale-while-revalidate=60');res.status(200).json(data);}catch(e){res.setHeader('Cache-Control','no-store');res.status(502).json({error:'Источник временно недоступен или изменил формат'});}}
+
+export function visibleText($) {
+  return $('body').find('*').contents().filter((_, node) => node.type === 'text'
+    && !['script', 'style'].includes(node.parent?.name)).map((_, node) => node.data).get().join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export function profilePath(href) {
+  if (!href) return null;
+  try {
+    const url = new URL(href, rpoOrigin);
+    const match = url.pathname.match(/^\/(?:public\/)?profile\/(\d+)$/);
+    return url.origin === rpoOrigin && match ? '/profile/' + match[1] : null;
+  } catch { return null; }
+}
+
+export function parse(html) {
+  const $ = cheerio.load(html);
+  const text = visibleText($);
+  const number = (value) => Number(value.replace(/\s/g, ''));
+  const read = (pattern) => {
+    const match = text.match(pattern);
+    if (!match) throw new Error('RPO: отсутствует поле ' + pattern.source);
+    return match[1];
+  };
+  const roles = { leader: 'Лидер', лидер: 'Лидер', commander: 'Командир', командир: 'Командир', member: 'Участник', боец: 'Участник' };
+  const roster = [];
+  $('tr').each((_, row) => {
+    const cells = $(row).find('td').map((_, cell) => $(cell).text().replace(/\s+/g, ' ').trim()).get();
+    if (cells.length < 4 || !/^\d+$/.test(cells[0]) || !/^\d[\d ]*$/.test(cells[3])) return;
+    const [ , name, role, contribution] = cells;
+    const href = $(row).find('a[href*="/profile/"]').attr('href');
+    roster.push([name, roles[role.toLowerCase()] || role, number(contribution), profilePath(href)]);
+  });
+  const count = number(read(/(?:Clan roster|Состав клана)\s*(\d+)/i));
+  if (!roster.length || roster.length !== count || new Set(roster.map(([name]) => name)).size !== count) {
+    throw new Error('RPO: получен неполный состав клана.');
+  }
+  return {
+    roster, count,
+    rank: number(read(/(?:Place in ranking|Место в рейтинге)\s*#?\s*(\d+(?: \d{3})*)/i)),
+    activity: number(read(/(?:Activity|Активность)\s*(\d+(?: \d{3})*)/i)),
+    level: read(/(?:Level|Уровень)\s*([A-ZА-Я][+-]?)/i),
+    wins: number(read(/(?:Wins|Победы|Побед)\s*(\d+(?: \d{3})*)/i)),
+    losses: number(read(/(?:Loses|Losses|Поражения|Поражений)\s*(\d+(?: \d{3})*)/i)),
+    rate: number(read(/(?:Win Rate|Процент побед)\s*(\d+)\s*%/i)),
+    founded: read(/(?:Founded|Основан[а-я]*)\s*(\d{2}\.\d{2}\.\d{4})/i),
+    updated: new Date().toISOString(),
+  };
+}
+
+export default async function handler(request, response) {
+  if (request.method && !['GET', 'HEAD'].includes(request.method)) {
+    response.setHeader('Allow', 'GET, HEAD');
+    return response.status(405).json({ error: 'Используйте GET или HEAD.' });
+  }
+  try {
+    const data = parse(await readRpoPage(clanPath));
+    response.setHeader('Cache-Control', 'public, max-age=0, s-maxage=240');
+    return response.status(200).json(data);
+  } catch (error) {
+    console.warn('RPO clan:', error.message);
+    response.setHeader('Cache-Control', 'no-store');
+    return response.status(502).json({ error: 'Источник временно недоступен или изменил формат' });
+  }
+}
