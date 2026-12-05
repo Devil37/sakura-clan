@@ -6,7 +6,7 @@ import { parsePlayer } from '../api/rpo-profile.js';
 
 const origin = 'https://rpogaming.ru';
 const files = { clan: 'data/clan.json', players: 'data/stats.json', history: 'data/history.json' };
-const blocked = /проверка посетителя|проверка пользователя|verification|killbot|HTTP (?:403|429)/i;
+const blocked = /проверк[аи] (?:посетителя|пользователя)|verification|killbot|HTTP (?:403|429)/i;
 const canPublishRank = (rank) => Number.isSafeInteger(rank?.rank) && rank.rank > 0 && Number.isSafeInteger(rank.points) && rank.points >= 0;
 const canPublishPlayer = (player) => ['exp','kd','kills','deaths','wins','losses'].every((key) => Number.isFinite(player[key]) && player[key] >= 0);
 const retention = 35 * 86400000;
