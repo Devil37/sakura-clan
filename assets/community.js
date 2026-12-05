@@ -154,6 +154,33 @@
     return image;
   }
 
+  function photoViewerLink(image, label) {
+    const trigger = link('', image.src, 'photo-trigger');
+    Object.assign(trigger, { target: '_blank', rel: 'noopener noreferrer' });
+    trigger.setAttribute('aria-label', label);
+    trigger.append(image);
+    trigger.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const viewer = node('dialog', undefined, 'photo-viewer');
+      if (typeof viewer.showModal !== 'function') return;
+      event.preventDefault();
+      viewer.setAttribute('aria-label', label);
+      const original = photo(image.src, image.alt || label, 'photo-viewer-original');
+      original.loading = 'eager';
+      const viewport = node('div', undefined, 'photo-viewer-scroll');
+      viewport.tabIndex = 0;
+      viewport.append(original);
+      viewer.append(actions(button('Закрыть', () => viewer.close())), viewport);
+      viewer.addEventListener('close', () => viewer.remove(), { once: true });
+      viewer.addEventListener('click', (event) => {
+        if (event.target === viewer) viewer.close();
+      });
+      document.body.append(viewer);
+      viewer.showModal();
+    });
+    return trigger;
+  }
+
   function storedPath(bucket, src, owner) {
     const prefix = `${url}/storage/v1/object/public/${bucket}/${owner}/`;
     if (!src?.startsWith(prefix)) return null;
@@ -378,7 +405,9 @@
     updatePresence(meta, profile.role, presence);
     const about = node('div');
     about.append(heading, meta);
-    row.append(photo(profile.avatar_url, '', 'community-avatar') || node('span', profile.nickname?.slice(0, 1) || '🌸', 'community-avatar'), about);
+    const avatar = photo(profile.avatar_url, '', 'community-avatar');
+    const portrait = avatar && !linked ? photoViewerLink(avatar, 'Открыть фото профиля') : avatar;
+    row.append(portrait || node('span', profile.nickname?.slice(0, 1) || '🌸', 'community-avatar'), about);
     return row;
   }
 
@@ -420,7 +449,11 @@
       if (!profile) { target.replaceChildren(back, message('Профиль не найден.')); return; }
       const controls = node('div', undefined, 'community-actions player-profile-toolbar');
       controls.append(back);
-      if (user?.id === profile.id) controls.append(link('Редактировать профиль', '#account', 'btn secondary'));
+      const ownProfile = user?.id === profile.id;
+      if (ownProfile) controls.append(actions(
+        link('Уведомления', '#account/notifications', 'player-link'),
+        link('Редактировать профиль', '#account/edit', 'btn secondary'),
+      ));
 
       const details = node('article', undefined, 'panel player-profile-header');
       const banner = photo(profile.banner_url, '', 'player-profile-cover');
@@ -446,7 +479,14 @@
       achievements.append(grid.childElementCount ? grid : message(awards ? 'У игрока пока нет наград.' : 'Награды временно недоступны.'));
 
       const profilePage = node('div', undefined, 'player-profile-page');
-      profilePage.append(controls, details, rpo, achievements);
+      profilePage.append(controls);
+      if (ownProfile && accountNotice) {
+        const notice = node('p', accountNotice, 'form-notice');
+        notice.setAttribute('role', 'status');
+        profilePage.append(notice);
+        accountNotice = '';
+      }
+      profilePage.append(details, rpo, achievements);
       target.replaceChildren(profilePage);
       attachRpoStats(profile.id, rpo, source, current);
       return;
@@ -512,15 +552,21 @@
     render();
   }
 
-  async function openAccount(current) {
+  async function openAccount(current, section) {
     const content = $('account-content');
-    $('account-heading').textContent = user ? 'Мой аккаунт' : 'Аккаунт';
-    $('account-notice').hidden = !accountNotice;
-    $('account-notice').textContent = accountNotice;
-    accountNotice = '';
+    $('account-heading').textContent = 'Аккаунт';
+    $('account-notice').hidden = true;
     if (!user) { authForms(); return; }
     const owner = user.id;
     content.className = 'community-stack community-narrow';
+    if (section === 'notifications') {
+      $('account-heading').textContent = 'Уведомления';
+      const inbox = panel();
+      content.replaceChildren(playerLink(owner, '← Мой профиль'), inbox);
+      await renderInbox(inbox, owner, current);
+      return;
+    }
+    $('account-heading').textContent = 'Настройки профиля';
     content.replaceChildren(message('Загрузка аккаунта…'));
     const profile = await take(db.from('profiles').select(profileFields).eq('id', owner).maybeSingle());
     if (!current()) return;
@@ -576,8 +622,7 @@
     const notice = node('p', '', 'form-notice');
     notice.setAttribute('role', 'status');
     const profileHeader = panel(preview, actions(playerLink(owner, 'Открыть профиль'), button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice);
-    const inbox = panel(node('h3', 'Уведомления'));
-    content.replaceChildren(profileHeader, rpoSettings(owner, current), panel(node('h3', 'Редактировать профиль'), profileForm), inbox);
+    content.replaceChildren(profileHeader, rpoSettings(owner, current), panel(node('h3', 'Редактировать профиль'), profileForm));
     presenceMap([owner]).then((states) => {
       if (!current()) return;
       presence = states?.get(owner);
@@ -587,8 +632,6 @@
         updatePreview();
       }
     }).catch(() => { /* The profile form remains available if presence cannot load. */ });
-    try { await renderInbox(inbox, owner, current); }
-    catch (error) { if (current()) inbox.append(message(errorText(error))); }
   }
 
   async function refreshBadge() {
@@ -611,7 +654,7 @@
       await take(query);
       await Promise.all([go(page), refreshBadge()]);
     };
-    target.replaceChildren(node('h3', 'Уведомления'), feedback);
+    target.replaceChildren(feedback);
     if (!rows.length) target.append(message('Уведомлений пока нет.'));
     for (const row of rows.slice(0, size)) {
       const card = panel(node('strong', row.title), node('p', row.message), node('small', time(row.created_at)));
@@ -750,7 +793,7 @@
         for (const post of visible) {
           const card = node('article', undefined, 'panel community-stack');
           const image = photo(post.image_url, post.caption || 'Фото из галереи клана', 'community-photo');
-          if (image) card.append(image);
+          if (image) card.append(photoViewerLink(image, 'Открыть фото из галереи'));
           if (post.caption) card.append(node('p', post.caption, 'community-text'));
           card.append(actions(playerLink(post.user_id, names.get(post.user_id)), node('small', time(post.created_at))));
           const feedback = node('p', '', 'form-notice');
@@ -953,7 +996,15 @@
       else if (page === 'club') await openProfiles(current, id);
       else if (page === 'gallery') await openGallery(current);
       else if (page === 'account') {
-        await openAccount(current);
+        if (!user && id) {
+          location.replace('#account');
+          return;
+        }
+        if (user && id !== 'edit' && id !== 'notifications') {
+          location.replace(`#club/${user.id}`);
+          return;
+        }
+        await openAccount(current, id);
         if (!user && authIssue) {
           $('account-notice').hidden = false;
           $('account-notice').textContent = authIssue;
