@@ -26,6 +26,8 @@
   const value = (form, name) => form.elements[name].value.trim();
   let user;
   let staff = false;
+  let canModerate = false;
+  let accountStatus = {};
   let ready = false;
   let viewVersion = 0;
   let authVersion = 0;
@@ -96,6 +98,8 @@
   }
 
   function errorText(error) {
+    if (error?.message === 'sakura_banned') return 'Ваш аккаунт заблокирован на сайте клана.';
+    if (error?.message === 'sakura_muted') return 'Мут активен. Публикации и комментарии временно недоступны.';
     if (error?.code === '42501') return 'У аккаунта нет доступа к этому действию.';
     if (error?.code === '23505') return 'Такая запись уже существует.';
     if (error?.code === '23514') return 'Проверьте заполненные поля.';
@@ -373,25 +377,35 @@
 
   async function presenceMap(ids) {
     if (!user || !ids.length) return new Map();
-    const result = await db.from('user_presence').select('id,online_status').in('id', ids);
-    return result.error ? null : new Map(result.data.map((row) => [row.id, row.online_status]));
+    const targets = [...new Set(ids)];
+    const live = await db.rpc('sakura_public_presence', { targets });
+    const result = !live.error && Array.isArray(live.data)
+      ? live : await db.from('user_presence').select('id,online_status,last_seen').in('id', targets);
+    return result.error ? null : new Map(result.data.map((row) => [row.id, row]));
   }
 
   async function heartbeat() {
-    if (!db || !user || document.hidden) return;
+    if (!db || !user || document.hidden || accountStatus.banned) return;
     await db.rpc('update_presence');
   }
 
   function updatePresence(element, role, presence) {
-    const state = { online: 'В сети', offline: 'Не в сети', hidden: 'Статус скрыт' }[presence];
-    element.textContent = [roles[role], state].filter(Boolean).join(' · ');
-    element.classList.toggle('presence-online', presence === 'online');
+    const status = presence?.online_status;
+    const state = { online: 'В сети', offline: 'Не в сети', hidden: 'Статус скрыт' }[status];
+    const seen = presence?.last_seen && Number.isFinite(Date.parse(presence.last_seen)) ? 'Последний визит: ' + time(presence.last_seen) : '';
+    element.textContent = [roles[role], state, seen].filter(Boolean).join(' · ');
+    element.classList.toggle('presence-online', status === 'online');
+    element.classList.toggle('presence-offline', status === 'offline');
   }
 
   async function refreshPresence() {
-    if (!user || document.hidden || !location.hash.startsWith('#club')) return;
+    if (!user || document.hidden) return;
+    const hash = location.hash;
+    const target = hash.startsWith('#club') ? $('profile-results') :
+      (hash === '#account' ? $('account-content') : null);
+    if (!target) return;
     const currentView = viewVersion;
-    const badges = [...$('profile-results').querySelectorAll('[data-player]')];
+    const badges = [...target.querySelectorAll('[data-player]')];
     try {
       const states = await presenceMap(badges.map((badge) => badge.dataset.player));
       if (!states || currentView !== viewVersion) return;
@@ -558,8 +572,22 @@
   async function openAccount(current, section) {
     const content = $('account-content');
     $('account-notice').hidden = true;
-    $('account-tabs').hidden = !user;
+    $('account-tabs').hidden = !user || Boolean(accountStatus.banned);
     if (!user) { authForms(); return; }
+    if (accountStatus.banned) {
+      const notice = node('p', '', 'form-notice');
+      const reason = accountStatus.ban_reason ? ' Причина: ' + accountStatus.ban_reason : '';
+      const expiry = accountStatus.ban_until ? ' До ' + time(accountStatus.ban_until) + '.' : '';
+      content.className = 'community-narrow';
+      content.replaceChildren(panel(node('h3', 'Аккаунт заблокирован'), message(expiry.trim() + reason),
+        actions(button('Выйти', (clicked) => withButton(clicked, () => take(db.auth.signOut({ scope: 'local' })), notice))), notice));
+      return;
+    }
+    if (accountStatus.muted) {
+      const notice = $('account-notice');
+      notice.textContent = 'Мут действует до ' + time(accountStatus.mute_until) + '. Публикации и комментарии временно недоступны.';
+      notice.hidden = false;
+    }
     const owner = user.id;
     for (const [tab, id] of Object.entries(accountTabs)) {
       if (tab === section) $(id).setAttribute('aria-current', 'page');
@@ -621,8 +649,8 @@
         throw error;
       }
       Object.assign(profile, change);
-      if (presenceField && !change.show_presence) presence = 'hidden';
-      if (presenceField && change.show_presence && presence === 'hidden') presence = undefined;
+      if (presenceField && !change.show_presence) presence = { online_status: 'hidden' };
+      if (presenceField && change.show_presence && presence?.online_status === 'hidden') presence = undefined;
       updatePreview();
       await clean(oldImages);
       element.elements.avatar.value = '';
@@ -637,7 +665,7 @@
       if (!current()) return;
       presence = states?.get(owner);
       if (presence) {
-        presenceControl.append(makeField('Показывать мой онлайн игрокам, вошедшим на сайт', 'presence', { type: 'checkbox', checked: presence !== 'hidden' }));
+        presenceControl.append(makeField('Показывать мой онлайн и последний визит вошедшим игрокам', 'presence', { type: 'checkbox', checked: presence.online_status !== 'hidden' }));
         presenceControl.hidden = false;
         updatePreview();
       }
@@ -985,6 +1013,17 @@
       link('Управление кланом', '#admin', 'btn secondary'),
       link('Матчи КВ', '#admin/wars', 'btn secondary'),
     );
+    if (canModerate) adminLinks.append(link('Пользователи', '#admin/users', 'btn secondary'));
+    if (section === 'users') {
+      const editor = node('div', undefined, 'community-stack');
+      target.replaceChildren(adminLinks, node('h3', 'Пользователи'), editor);
+      if (!canModerate) { editor.append(message('Управлять пользователями может лидер клана.')); return; }
+      const { openModeration } = await import('./moderation.js');
+      if (current()) await openModeration(editor, current, {
+        db, node, link, button, panel, actions, message, take, errorText, makeField, selectField, form, value, withButton, paging, time,
+      });
+      return;
+    }
     if (section === 'wars') {
       const editor = node('div', undefined, 'community-stack');
       target.replaceChildren(adminLinks, node('h3', 'Матчи КВ'), editor);
@@ -1041,7 +1080,7 @@
     const version = ++viewVersion;
     refreshRpoStats = undefined;
     const current = () => version === viewVersion;
-    if (page === 'home' || !page) {
+    if (page === 'stats') {
       const feature = await wars;
       if (current()) await feature?.refreshLatest(current);
       return;
@@ -1098,16 +1137,22 @@
     ready = false;
     user = next;
     staff = false;
+    canModerate = false;
+    accountStatus = {};
     $('admin-link').hidden = true;
     $('account-link').textContent = 'Мой профиль';
     $('account-notifications-tab').textContent = 'Уведомления';
     if (next) {
       authIssue = '';
-      const result = await db.rpc('is_staff');
+      const [result, moderation, status] = await Promise.all([
+        db.rpc('is_staff'), db.rpc('sakura_can_moderate'), db.rpc('sakura_account_status'),
+      ]);
       if (version !== authVersion) return;
-      staff = !result.error && result.data === true;
+      accountStatus = !status.error && status.data ? status.data : {};
+      staff = !accountStatus.banned && !result.error && result.data === true;
+      canModerate = staff && !moderation.error && moderation.data === true;
       $('admin-link').hidden = !staff;
-      await heartbeat();
+      if (!accountStatus.banned) await heartbeat();
       if (version !== authVersion) return;
       refreshBadge();
     }
@@ -1133,13 +1178,25 @@
       setSession(session);
     }, 0);
   });
-  const refreshActivity = async () => { await heartbeat(); await Promise.all([refreshPresence(), refreshBadge()]); };
+  const refreshActivity = async () => {
+    const owner = user?.id;
+    if (!owner || document.hidden) return;
+    const status = await db.rpc('sakura_account_status');
+    if (user?.id !== owner) return;
+    if (!status.error && status.data) {
+      const changed = ['banned','muted','ban_until','mute_until','ban_reason'].some((key) => accountStatus[key] !== status.data[key]);
+      accountStatus = status.data;
+      if (changed && /^#account(?:\/|$)/.test(location.hash)) routeCommunity();
+    }
+    await heartbeat();
+    await Promise.all([refreshPresence(), refreshBadge()]);
+  };
   setInterval(refreshActivity, 45_000);
   setInterval(() => { if (!document.hidden) refreshRpoStats?.(); }, 300_000);
   let hidden = document.hidden;
   document.addEventListener('visibilitychange', () => {
     if (hidden && !document.hidden) refreshActivity();
-    if (hidden && !document.hidden && ['', '#home', '#wars', '#weekly'].includes(location.hash)) routeCommunity();
+    if (hidden && !document.hidden && ['#stats', '#wars', '#weekly'].includes(location.hash)) routeCommunity();
     hidden = document.hidden;
   });
   routeCommunity();
