@@ -33,6 +33,11 @@
   let authIssue = '';
   let accountNotice = '';
   let refreshRpoStats;
+  const accountTabs = {
+    profile: 'account-profile-tab',
+    edit: 'account-edit-tab',
+    notifications: 'account-notifications-tab',
+  };
 
   function node(tag, content, className) {
     const element = document.createElement(tag);
@@ -433,27 +438,20 @@
 
   function escapeFilter(text) { return text.replace(/[\\%_*]/g, '\\$&'); }
 
-  async function openProfiles(current, id) {
-    const target = $('profile-results');
-    $('club-heading').hidden = Boolean(id);
+  async function openProfiles(current, id, ownView = false) {
+    const target = $(ownView ? 'account-content' : 'profile-results');
+    if (!ownView) $('club-heading').hidden = Boolean(id);
     if (id) {
-      const back = link('← Все профили', '#club', 'player-link');
-      target.replaceChildren(back, message('Загрузка профиля…'));
-      if (!uuidPattern.test(id)) { target.replaceChildren(back, message('Профиль не найден.')); return; }
+      const back = ownView ? [] : [link('← Все профили', '#club', 'player-link')];
+      target.replaceChildren(...back, message('Загрузка профиля…'));
+      if (!uuidPattern.test(id)) { target.replaceChildren(...back, message('Профиль не найден.')); return; }
       const [profile, presence, awards] = await Promise.all([
         take(db.from('profiles').select(profileFields).eq('id', id).maybeSingle()),
         presenceMap([id]).catch(() => null),
         take(db.from('user_achievements').select(`awarded_at,achievements(${achievementFields})`).eq('user_id', id).order('awarded_at', { ascending: false })).catch(() => null),
       ]);
       if (!current()) return;
-      if (!profile) { target.replaceChildren(back, message('Профиль не найден.')); return; }
-      const controls = node('div', undefined, 'community-actions player-profile-toolbar');
-      controls.append(back);
-      const ownProfile = user?.id === profile.id;
-      if (ownProfile) controls.append(actions(
-        link('Уведомления', '#account/notifications', 'player-link'),
-        link('Редактировать профиль', '#account/edit', 'btn secondary'),
-      ));
+      if (!profile) { target.replaceChildren(...back, message('Профиль не найден.')); return; }
 
       const details = node('article', undefined, 'panel player-profile-header');
       const banner = photo(profile.banner_url, '', 'player-profile-cover');
@@ -479,8 +477,13 @@
       achievements.append(grid.childElementCount ? grid : message(awards ? 'У игрока пока нет наград.' : 'Награды временно недоступны.'));
 
       const profilePage = node('div', undefined, 'player-profile-page');
-      profilePage.append(controls);
-      if (ownProfile && accountNotice) {
+      if (!ownView) {
+        const controls = node('div', undefined, 'community-actions player-profile-toolbar');
+        controls.append(...back);
+        if (user?.id === profile.id) controls.append(link('Мой профиль', '#account', 'btn secondary'));
+        profilePage.append(controls);
+      }
+      if (ownView && accountNotice) {
         const notice = node('p', accountNotice, 'form-notice');
         notice.setAttribute('role', 'status');
         profilePage.append(notice);
@@ -554,19 +557,26 @@
 
   async function openAccount(current, section) {
     const content = $('account-content');
-    $('account-heading').textContent = 'Аккаунт';
     $('account-notice').hidden = true;
+    $('account-tabs').hidden = !user;
     if (!user) { authForms(); return; }
     const owner = user.id;
+    for (const [tab, id] of Object.entries(accountTabs)) {
+      if (tab === section) $(id).setAttribute('aria-current', 'page');
+      else $(id).removeAttribute('aria-current');
+    }
+    if (section === 'profile') {
+      content.className = 'community-stack';
+      await openProfiles(current, owner, true);
+      return;
+    }
     content.className = 'community-stack community-narrow';
     if (section === 'notifications') {
-      $('account-heading').textContent = 'Уведомления';
       const inbox = panel();
-      content.replaceChildren(playerLink(owner, '← Мой профиль'), inbox);
+      content.replaceChildren(inbox);
       await renderInbox(inbox, owner, current);
       return;
     }
-    $('account-heading').textContent = 'Настройки профиля';
     content.replaceChildren(message('Загрузка аккаунта…'));
     const profile = await take(db.from('profiles').select(profileFields).eq('id', owner).maybeSingle());
     if (!current()) return;
@@ -621,7 +631,7 @@
     });
     const notice = node('p', '', 'form-notice');
     notice.setAttribute('role', 'status');
-    const profileHeader = panel(preview, actions(playerLink(owner, 'Открыть профиль'), button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice);
+    const profileHeader = panel(preview, actions(button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice);
     content.replaceChildren(profileHeader, rpoSettings(owner, current), panel(node('h3', 'Редактировать профиль'), profileForm));
     presenceMap([owner]).then((states) => {
       if (!current()) return;
@@ -638,7 +648,11 @@
     if (!db || !user) return;
     const owner = user.id;
     const result = await db.from('notifications').select('id', { head: true, count: 'exact' }).eq('user_id', owner).eq('is_read', false);
-    if (!result.error && user?.id === owner) $('account-link').textContent = result.count ? `Аккаунт (${result.count})` : 'Аккаунт';
+    if (!result.error && user?.id === owner) {
+      const count = result.count ? ` (${result.count})` : '';
+      $('account-link').textContent = 'Мой профиль' + count;
+      $('account-notifications-tab').textContent = 'Уведомления' + count;
+    }
   }
 
   async function renderInbox(target, owner, current, page = 0) {
@@ -976,11 +990,48 @@
     ]);
   }
 
+  async function loadRosterProfiles(current) {
+    const fields = 'id,nickname,avatar_url';
+    let columns = fields + ',rpo_player_id';
+    const profiles = [];
+    const size = 200;
+    const fetchPage = (offset) => take(db.from('profiles').select(columns).order('id').range(offset, offset + size - 1));
+    for (let offset = 0; current(); offset += size) {
+      let rows;
+      try {
+        rows = await fetchPage(offset);
+      } catch (error) {
+        if (offset || !['42703', '42501', 'PGRST204'].includes(error?.code)) throw error;
+        columns = fields;
+        rows = await fetchPage(offset);
+      }
+      if (!current()) return;
+      for (const profile of rows) {
+        if (uuidPattern.test(profile.id) && typeof profile.nickname === 'string') {
+          profiles.push({
+            id: profile.id,
+            nickname: profile.nickname,
+            avatar: safeImage(profile.avatar_url),
+            rpoId: rpoIdPattern.test(profile.rpo_player_id) ? profile.rpo_player_id : null,
+          });
+        }
+      }
+      if (rows.length < size) {
+        window.setRosterProfiles?.(profiles);
+        return;
+      }
+    }
+  }
+
   async function routeCommunity() {
     const [page, id] = location.hash.slice(1).split('/');
     const version = ++viewVersion;
     refreshRpoStats = undefined;
     const current = () => version === viewVersion;
+    if (page === 'personal' || page === 'roster') {
+      if (db) await loadRosterProfiles(current).catch(() => { /* RPO rows remain available during a connection interruption. */ });
+      return;
+    }
     const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content' }[page];
     if (!target) return;
     if (!db) {
@@ -1000,11 +1051,7 @@
           location.replace('#account');
           return;
         }
-        if (user && id !== 'edit' && id !== 'notifications') {
-          location.replace(`#club/${user.id}`);
-          return;
-        }
-        await openAccount(current, id);
+        await openAccount(current, id === 'edit' || id === 'notifications' ? id : 'profile');
         if (!user && authIssue) {
           $('account-notice').hidden = false;
           $('account-notice').textContent = authIssue;
@@ -1023,7 +1070,8 @@
     user = next;
     staff = false;
     $('admin-link').hidden = true;
-    $('account-link').textContent = next ? 'Аккаунт' : 'Войти';
+    $('account-link').textContent = 'Мой профиль';
+    $('account-notifications-tab').textContent = 'Уведомления';
     if (next) {
       authIssue = '';
       const result = await db.rpc('is_staff');
