@@ -9,6 +9,7 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .home-tiles a.tile:hover { border-color: var(--accent); }
 
 .player-profile-page {
+  width: 100%;
   max-width: 76rem;
   margin-inline: auto;
   display: grid;
@@ -107,6 +108,7 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .photo-trigger:focus-visible { outline: 2px solid #ff91bb; outline-offset: 4px; border-radius: 14px; }
 .gallery-grid .photo-trigger { width: 100%; }
 .photo-viewer {
+  --photo-preview-size: 28rem;
   width: max-content;
   max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 2rem);
@@ -117,11 +119,17 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
   border: 1px solid #a24771;
   border-radius: 14px;
 }
+.photo-viewer-portrait { --photo-preview-size: 16rem; }
 .photo-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .65rem; }
 .photo-viewer::backdrop { background: #100913dc; }
 .photo-viewer .community-actions { justify-content: flex-end; }
-.photo-viewer-scroll { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.photo-viewer-original { display: block; max-width: none; max-height: none; }
+.photo-viewer-image {
+  display: block;
+  margin-inline: auto;
+  max-width: min(80vw, var(--photo-preview-size));
+  max-height: min(60dvh, var(--photo-preview-size));
+  border-radius: 8px;
+}
 
 .account-tabs:not([hidden]) { display: flex; flex-wrap: wrap; gap: .55rem; margin: 0 0 1.2rem; }
 .account-tabs a {
@@ -439,4 +447,4 @@ function route() {
 window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', refreshVisibleData);
 route();
-</script><script src="assets/vendor/supabase.js" defer></script><script src="assets/community.js?v=profile-tabs" defer></script></body></html>
+</script><script src="assets/vendor/supabase.js" defer></script><script src="assets/community.js?v=profile-view" defer></script></body></html>
