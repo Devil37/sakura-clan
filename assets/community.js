@@ -20,7 +20,6 @@
   const rpoOrigin = 'https://rpogaming.ru';
   const rpoMetrics = [
     ['exp', 'Опыт'], ['kd', 'K/D'], ['kills', 'Убийства'], ['deaths', 'Смерти'],
-    ['wins', 'Победы'], ['losses', 'Поражения'],
   ];
   const imageTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const $ = (id) => document.getElementById(id);
@@ -159,23 +158,20 @@
     return image;
   }
 
-  function photoViewerLink(image, label) {
+  function photoViewerLink(image, label, portrait = false) {
     const trigger = link('', image.src, 'photo-trigger');
     Object.assign(trigger, { target: '_blank', rel: 'noopener noreferrer' });
     trigger.setAttribute('aria-label', label);
     trigger.append(image);
     trigger.addEventListener('click', (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      const viewer = node('dialog', undefined, 'photo-viewer');
+      const viewer = node('dialog', undefined, portrait ? 'photo-viewer photo-viewer-portrait' : 'photo-viewer');
       if (typeof viewer.showModal !== 'function') return;
       event.preventDefault();
       viewer.setAttribute('aria-label', label);
-      const original = photo(image.src, image.alt || label, 'photo-viewer-original');
-      original.loading = 'eager';
-      const viewport = node('div', undefined, 'photo-viewer-scroll');
-      viewport.tabIndex = 0;
-      viewport.append(original);
-      viewer.append(actions(button('Закрыть', () => viewer.close())), viewport);
+      const preview = photo(image.src, image.alt || label, 'photo-viewer-image');
+      preview.loading = 'eager';
+      viewer.append(actions(button('Закрыть', () => viewer.close())), preview);
       viewer.addEventListener('close', () => viewer.remove(), { once: true });
       viewer.addEventListener('click', (event) => {
         if (event.target === viewer) viewer.close();
@@ -411,7 +407,7 @@
     const about = node('div');
     about.append(heading, meta);
     const avatar = photo(profile.avatar_url, '', 'community-avatar');
-    const portrait = avatar && !linked ? photoViewerLink(avatar, 'Открыть фото профиля') : avatar;
+    const portrait = avatar && !linked ? photoViewerLink(avatar, 'Открыть фото профиля', true) : avatar;
     row.append(portrait || node('span', profile.nickname?.slice(0, 1) || '🌸', 'community-avatar'), about);
     return row;
   }
@@ -566,7 +562,7 @@
       else $(id).removeAttribute('aria-current');
     }
     if (section === 'profile') {
-      content.className = 'community-stack';
+      content.className = '';
       await openProfiles(current, owner, true);
       return;
     }
