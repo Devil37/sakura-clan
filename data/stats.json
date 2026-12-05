@@ -15,7 +15,7 @@
     [
       "Engeg",
       "Участник",
-      1020,
+      1030,
       "/profile/98490"
     ],
     [
@@ -27,7 +27,7 @@
     [
       "[.!.]",
       "Участник",
-      270,
+      280,
       "/profile/99738"
     ],
     [
@@ -51,7 +51,7 @@
     [
       "Файер",
       "Участник",
-      70,
+      80,
       "/profile/52308"
     ],
     [
@@ -171,14 +171,14 @@
     {
       "name": "Engeg",
       "role": "Участник",
-      "contribution": 1020,
+      "contribution": 1030,
       "path": "/profile/98490",
-      "exp": 4394324,
-      "kd": 1.02,
-      "kills": 5787,
-      "deaths": 5683,
+      "exp": 4452959,
+      "kd": 1.01,
+      "kills": 5929,
+      "deaths": 5843,
       "wins": 112,
-      "losses": 236,
+      "losses": 240,
       "win": 32,
       "head": 0
     },
@@ -199,14 +199,14 @@
     {
       "name": "[.!.]",
       "role": "Участник",
-      "contribution": 270,
+      "contribution": 280,
       "path": "/profile/99738",
-      "exp": 5497375,
-      "kd": 2.14,
-      "kills": 4295,
+      "exp": 5553886,
+      "kd": 2.15,
+      "kills": 4310,
       "deaths": 2006,
       "wins": 276,
-      "losses": 290,
+      "losses": 293,
       "win": 49,
       "head": 0
     },
@@ -255,15 +255,15 @@
     {
       "name": "Файер",
       "role": "Участник",
-      "contribution": 70,
+      "contribution": 80,
       "path": "/profile/52308",
-      "exp": 10474335,
-      "kd": 1.4,
-      "kills": 12743,
-      "deaths": 9072,
-      "wins": 451,
-      "losses": 691,
-      "win": 39,
+      "exp": 10497363,
+      "kd": 1.41,
+      "kills": 12776,
+      "deaths": 9084,
+      "wins": 453,
+      "losses": 692,
+      "win": 40,
       "head": 0
     },
     {
@@ -397,12 +397,12 @@
       "role": "Участник",
       "contribution": 0,
       "path": "/profile/98014",
-      "exp": 1659440,
+      "exp": 1667292,
       "kd": 1.03,
-      "kills": 8934,
-      "deaths": 8716,
-      "wins": 194,
-      "losses": 347,
+      "kills": 9043,
+      "deaths": 8788,
+      "wins": 196,
+      "losses": 349,
       "win": 36,
       "head": 0
     },
@@ -464,14 +464,19 @@
     }
   ],
   "count": 23,
-  "rank": 56,
-  "activity": 3280,
+  "rank": 55,
+  "activity": 3310,
   "level": "C",
   "wins": 5,
   "losses": 1,
   "rate": 83,
   "founded": "26.11.2026",
-  "updated": "2026-12-05T05:12:28.253Z",
+  "updated": "2026-12-05T10:25:02.765Z",
   "weekly": [],
-  "baseline": null
+  "baseline": null,
+  "weeklyRanking": {
+    "rank": 18,
+    "points": 1850,
+    "updated": "2026-12-05T10:23:18.079Z"
+  }
 }

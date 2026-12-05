@@ -1,0 +1,133 @@
+import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { clanPath, parse, parseWeeklyRank, profilePath, readRpoPage, weeklyRankingPath } from '../api/clan.js';
+import { parsePlayer } from '../api/rpo-profile.js';
+
+const origin = 'https://rpogaming.ru';
+const files = { clan: 'data/clan.json', players: 'data/stats.json', history: 'data/history.json' };
+const blocked = /проверка посетителя|проверка пользователя|verification|killbot|HTTP (?:403|429)/i;
+const canPublishRank = (rank) => Number.isSafeInteger(rank?.rank) && rank.rank > 0 && Number.isSafeInteger(rank.points) && rank.points >= 0;
+const canPublishPlayer = (player) => ['exp','kd','kills','deaths'].every((key) => Number.isFinite(player[key]) && player[key] >= 0);
+const retention = 35 * 86400000;
+const historySpan = 4 * 3600000;
+
+async function readExisting(path, fallback) {
+  try { return JSON.parse(await readFile(path, 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; return fallback; }
+}
+
+async function writeSnapshot(path, data) {
+  const temp = path + '.tmp';
+  await writeFile(temp, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  await rename(temp, path);
+}
+
+export function updateWeeklyHistory(previous, current) {
+  const cutoff = Date.parse(current.updated);
+  const trimmed = previous.filter(x => Array.isArray(x.players) && Date.parse(x.updated) > cutoff - retention
+    && Date.parse(x.updated) <= cutoff).sort((a, b) => Date.parse(a.updated) - Date.parse(b.updated));
+  const base = trimmed.filter(({ updated }) => Date.parse(updated) <= cutoff - 7 * 86400000).at(-1);
+  const previousExp = new Map((base?.players ?? []).map(({ path, exp }) => [path, exp]));
+  const weekly = current.players.flatMap(({ name, path, exp }) => {
+    const earlier = previousExp.get(path);
+    return Number.isFinite(earlier) && Number.isFinite(exp) && exp >= earlier ? [{ name, gain: exp - earlier }] : [];
+  }).sort((a, b) => b.gain - a.gain);
+  if (!trimmed.length || cutoff - Date.parse(trimmed.at(-1).updated) >= historySpan) {
+    trimmed.push({ updated: current.updated, players: current.players.map(({ path, exp, name }) => ({ path, exp, name })) });
+  }
+  return { history: trimmed, weekly, baseline: base?.updated ?? null };
+}
+
+async function openPublic(page, path) {
+  const response = await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded', timeout: 20000 });
+  if (response && !response.ok()) throw Error('RPO HTTP ' + response.status());
+  if (blocked.test(await page.title())) throw Error('RPO показал страницу проверки посетителя.');
+}
+
+async function browserRank(page) {
+  await openPublic(page, weeklyRankingPath);
+  const search = page.getByRole('searchbox').first();
+  await search.fill('Сакура', { timeout: 10000 });
+  await page.locator('.rk-table-clans a.rk-col-name[href$="/clan/4031"], .rk-podium-card[href$="/clan/4031"]').first()
+    .waitFor({ state: 'visible', timeout: 12000 });
+  return parseWeeklyRank(await page.content());
+}
+
+async function browserPlayer(page, [name, role, contribution, path]) {
+  const canonical = profilePath(path);
+  if (!canonical) throw Error('Нет ссылки RPO на игрока ' + name);
+  await openPublic(page, '/public' + canonical);
+  await page.getByRole('button', { name: /^(статистика|statistics)$/i }).click({ timeout: 10000 });
+  await page.getByRole('heading', { name: /^(общая статистика|general (stats|statistics)|overall (stats|statistics))$/i })
+    .first().waitFor({ state: 'visible', timeout: 10000 });
+  const stats = parsePlayer(await page.content());
+  if (!canPublishPlayer(stats)) throw Error('Неполная статистика ' + name);
+  return { name, role, contribution, path: canonical, ...stats };
+}
+
+async function report(message) {
+  console.log(message);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, '- ' + message + '\n');
+}
+
+async function run() {
+  const oldClan = await readExisting(files.clan, {});
+  const oldPlayers = await readExisting(files.players, {});
+  const priorHistory = await readExisting(files.history, []);
+  let clan;
+  let week;
+  // A verification response ends the run. Keep the last verified snapshots.
+  try { clan = parse(await readRpoPage(clanPath, 15000)); }
+  catch (error) {
+    await report('RPO не вернул открытые данные клана. Снимки сохранены. ' + error.message);
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    week = parseWeeklyRank(await readRpoPage(weeklyRankingPath, 12000));
+  } catch (error) {
+    await writeSnapshot(files.clan, { ...clan, weeklyRanking: oldClan.weeklyRanking ?? null });
+    await report('Состав обновлён. Рейтинг и игроки сохранены. ' + error.message);
+    return;
+  }
+  await writeSnapshot(files.clan, { ...clan, weeklyRanking: canPublishRank(week) ? week : oldClan.weeklyRanking ?? null });
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const page = await browser.newPage({ locale: 'ru-RU' });
+    if (!canPublishRank(week)) {
+      try { week = await browserRank(page); }
+      catch (error) {
+        await report('Недельный рейтинг оставлен с предыдущей датой. ' + error.message);
+        if (blocked.test(error.message)) {
+          await writeSnapshot(files.clan, { ...clan, weeklyRanking: oldClan.weeklyRanking ?? null });
+          return;
+        }
+      }
+    }
+    await writeSnapshot(files.clan, { ...clan, weeklyRanking: canPublishRank(week) ? week : oldClan.weeklyRanking ?? null });
+    await report('Обновлён состав RPO: ' + clan.count + ' игроков.' +
+      (canPublishRank(week) ? ' Недельное место ' + week.rank + ', очки ' + week.points + '.' : ' Недельный снимок сохранён.'));
+
+    const players = [];
+    try {
+      for (const member of clan.roster) {
+        players.push(await browserPlayer(page, member));
+        await delay(600);
+      }
+    } catch (error) {
+      await report('Таблица игроков оставлена целиком с предыдущей датой. ' + error.message);
+      return;
+    }
+    const snapshot = { ...clan, updated: new Date().toISOString(), players };
+    const { history, weekly, baseline } = updateWeeklyHistory(priorHistory, snapshot);
+    await writeSnapshot(files.history, history);
+    await writeSnapshot(files.players, { ...oldPlayers, ...snapshot, weekly, baseline });
+    await report('Обновлена статистика всех игроков: ' + players.length + '.');
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await run();
