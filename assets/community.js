@@ -37,6 +37,9 @@
     edit: 'account-edit-tab',
     notifications: 'account-notifications-tab',
   };
+  const wars = db ? import('./clan-wars.js').then(({ createWars }) =>
+    createWars({ db, node, link, button, panel, actions, message, take, errorText, makeField, photo, photoViewerLink })
+  ).catch(() => null) : Promise.resolve(null);
 
   function node(tag, content, className) {
     const element = document.createElement(tag);
@@ -488,6 +491,7 @@
       profilePage.append(details, rpo, achievements);
       target.replaceChildren(profilePage);
       attachRpoStats(profile.id, rpo, source, current);
+      wars.then((feature) => { if (current()) feature?.playerHistory(profilePage, profile, current); });
       return;
     }
 
@@ -969,7 +973,7 @@
     await load();
   }
 
-  async function openAdmin(current) {
+  async function openAdmin(current, section) {
     const target = $('admin-content');
     if (!staff) {
       target.replaceChildren(message('Панель доступна лидеру и командиру клана.'));
@@ -977,9 +981,22 @@
       return;
     }
     target.className = 'community-stack';
+    const adminLinks = actions(
+      link('Управление кланом', '#admin', 'btn secondary'),
+      link('Матчи КВ', '#admin/wars', 'btn secondary'),
+    );
+    if (section === 'wars') {
+      const editor = node('div', undefined, 'community-stack');
+      target.replaceChildren(adminLinks, node('h3', 'Матчи КВ'), editor);
+      const feature = await wars;
+      if (!current()) return;
+      if (feature) await feature.openAdmin(editor, user.id, current);
+      else editor.replaceChildren(message('Раздел КВ не загрузился. Перезагрузите страницу.'));
+      return;
+    }
     const awards = node('div');
     const news = node('div');
-    target.replaceChildren(applicationsPanel(current), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
+    target.replaceChildren(adminLinks, applicationsPanel(current), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
     await Promise.all([
       awardsPanel(current).then((panel) => { if (panel) awards.replaceChildren(panel); }).catch((error) => { if (current()) awards.replaceChildren(message(errorText(error))); }),
       adminNews(news, current).catch((error) => { if (current()) news.append(message(errorText(error))); }),
@@ -1024,11 +1041,21 @@
     const version = ++viewVersion;
     refreshRpoStats = undefined;
     const current = () => version === viewVersion;
+    if (page === 'home' || !page) {
+      const feature = await wars;
+      if (current()) await feature?.refreshLatest(current);
+      return;
+    }
+    if (page === 'weekly') {
+      const feature = await wars;
+      if (current()) await feature?.openRankings($('war-rankings'), current);
+      return;
+    }
     if (page === 'personal' || page === 'roster') {
       if (db) await loadRosterProfiles(current).catch(() => { /* RPO rows remain available during a connection interruption. */ });
       return;
     }
-    const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content' }[page];
+    const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content', wars: 'war-results' }[page];
     if (!target) return;
     if (!db) {
       $(target).replaceChildren(message('Клиент Supabase не загрузился. Перезагрузите страницу.'));
@@ -1052,7 +1079,13 @@
           $('account-notice').hidden = false;
           $('account-notice').textContent = authIssue;
         }
-      } else if (page === 'admin') await openAdmin(current);
+      } else if (page === 'admin') await openAdmin(current, id);
+      else if (page === 'wars') {
+        const feature = await wars;
+        if (!current()) return;
+        if (feature) await feature.openArchive($(target), id, current);
+        else $(target).replaceChildren(message('Архив КВ не загрузился. Перезагрузите страницу.'));
+      }
     } catch (error) {
       if (current()) $(target).replaceChildren(message(errorText(error)));
     }
@@ -1106,6 +1139,7 @@
   let hidden = document.hidden;
   document.addEventListener('visibilitychange', () => {
     if (hidden && !document.hidden) refreshActivity();
+    if (hidden && !document.hidden && ['', '#home', '#wars', '#weekly'].includes(location.hash)) routeCommunity();
     hidden = document.hidden;
   });
   routeCommunity();
