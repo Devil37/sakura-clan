@@ -1,14 +1,14 @@
 import { readFile, writeFile, rename, appendFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { clanPath, parse, parseWeeklyRank, profilePath, readRpoPage, weeklyRankingPath } from '../api/clan.js';
+import { clanPath, parse, parseWeeklyRank, profilePath, weeklyRankingPath } from '../api/clan.js';
 import { parsePlayer } from '../api/rpo-profile.js';
 
 const origin = 'https://rpogaming.ru';
 const files = { clan: 'data/clan.json', players: 'data/stats.json', history: 'data/history.json' };
 const blocked = /проверка посетителя|проверка пользователя|verification|killbot|HTTP (?:403|429)/i;
 const canPublishRank = (rank) => Number.isSafeInteger(rank?.rank) && rank.rank > 0 && Number.isSafeInteger(rank.points) && rank.points >= 0;
-const canPublishPlayer = (player) => ['exp','kd','kills','deaths'].every((key) => Number.isFinite(player[key]) && player[key] >= 0);
+const canPublishPlayer = (player) => ['exp','kd','kills','deaths','wins','losses'].every((key) => Number.isFinite(player[key]) && player[key] >= 0);
 const retention = 35 * 86400000;
 const historySpan = 4 * 3600000;
 
@@ -42,11 +42,21 @@ export function updateWeeklyHistory(previous, current) {
 async function openPublic(page, path) {
   const response = await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded', timeout: 20000 });
   if (response && !response.ok()) throw Error('RPO HTTP ' + response.status());
+  if (blocked.test(await page.title())) {
+    try {
+      await page.waitForFunction(() => !/проверка посетителя|проверка пользователя|verification|killbot/i.test(document.title), null, { timeout: 10000 });
+    } catch {
+      throw Error('RPO показал страницу проверки посетителя.');
+    }
+  }
   if (blocked.test(await page.title())) throw Error('RPO показал страницу проверки посетителя.');
+  if (new URL(page.url()).origin !== origin) throw Error('RPO перенаправил запрос на другую страницу.');
 }
 
 async function browserRank(page) {
   await openPublic(page, weeklyRankingPath);
+  const visible = parseWeeklyRank(await page.content());
+  if (canPublishRank(visible)) return visible;
   const search = page.getByRole('searchbox').first();
   await search.fill('Сакура', { timeout: 10000 });
   await page.locator('.rk-table-clans a.rk-col-name[href$="/clan/4031"], .rk-podium-card[href$="/clan/4031"]').first()
@@ -77,33 +87,25 @@ async function run() {
   const priorHistory = await readExisting(files.history, []);
   let clan;
   let week;
-  // A verification response ends the run. Keep the last verified snapshots.
-  try { clan = parse(await readRpoPage(clanPath, 15000)); }
-  catch (error) {
-    await report('RPO не вернул открытые данные клана. Снимки сохранены. ' + error.message);
-    process.exitCode = 1;
-    return;
-  }
-  try {
-    week = parseWeeklyRank(await readRpoPage(weeklyRankingPath, 12000));
-  } catch (error) {
-    await writeSnapshot(files.clan, { ...clan, weeklyRanking: oldClan.weeklyRanking ?? null });
-    await report('Состав обновлён. Рейтинг и игроки сохранены. ' + error.message);
-    return;
-  }
-  await writeSnapshot(files.clan, { ...clan, weeklyRanking: canPublishRank(week) ? week : oldClan.weeklyRanking ?? null });
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const page = await browser.newPage({ locale: 'ru-RU' });
-    if (!canPublishRank(week)) {
-      try { week = await browserRank(page); }
-      catch (error) {
-        await report('Недельный рейтинг оставлен с предыдущей датой. ' + error.message);
-        if (blocked.test(error.message)) {
-          await writeSnapshot(files.clan, { ...clan, weeklyRanking: oldClan.weeklyRanking ?? null });
-          return;
-        }
+    // Only collect data from the ordinary public pages. A persistent verification page ends this run.
+    try {
+      await openPublic(page, clanPath);
+      clan = parse(await page.content());
+    } catch (error) {
+      await report('Обновление пропущено. Последний проверенный снимок сохранён. ' + error.message);
+      if (!blocked.test(error.message)) process.exitCode = 1;
+      return;
+    }
+    try { week = await browserRank(page); }
+    catch (error) {
+      await report('Недельный рейтинг оставлен с предыдущей датой. ' + error.message);
+      if (blocked.test(error.message)) {
+        await writeSnapshot(files.clan, { ...clan, weeklyRanking: oldClan.weeklyRanking ?? null });
+        return;
       }
     }
     await writeSnapshot(files.clan, { ...clan, weeklyRanking: canPublishRank(week) ? week : oldClan.weeklyRanking ?? null });
@@ -120,7 +122,7 @@ async function run() {
       await report('Таблица игроков оставлена целиком с предыдущей датой. ' + error.message);
       return;
     }
-    const snapshot = { ...clan, updated: new Date().toISOString(), players };
+    const snapshot = { ...clan, weeklyRanking: canPublishRank(week) ? week : oldClan.weeklyRanking ?? null, updated: new Date().toISOString(), players };
     const { history, weekly, baseline } = updateWeeklyHistory(priorHistory, snapshot);
     await writeSnapshot(files.history, history);
     await writeSnapshot(files.players, { ...oldPlayers, ...snapshot, weekly, baseline });
