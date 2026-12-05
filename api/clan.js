@@ -81,7 +81,11 @@ export function parseWeeklyRank(html) {
   }).first();
   const place = clan.is('.rk-podium-card') ? clan.find('.rk-podium-place') : clan.closest('.rk-row').find('.rk-col-place');
   const rank = Number(place.text().trim());
-  return Number.isSafeInteger(rank) && rank > 0 ? { rank, updated: new Date().toISOString() } : null;
+  if (!Number.isSafeInteger(rank) || rank < 1) return null;
+  const value = clan.is('.rk-podium-card') ? clan.find('.rk-podium-value') : clan.closest('.rk-row').find('.rk-col-value');
+  const digits = value.text().trim().replace(/\s/g, '');
+  const points = /^\d+$/.test(digits) ? Number(digits) : null;
+  return { rank, ...(Number.isSafeInteger(points) ? { points } : {}), updated: new Date().toISOString() };
 }
 
 export default async function handler(request, response) {
