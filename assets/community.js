@@ -6,15 +6,30 @@
   const confirmation = new URLSearchParams(location.hash.slice(1));
   let signupReturn = confirmation.get('type') === 'signup' && confirmation.has('access_token');
   const db = window.supabase?.createClient(url, key);
-  const profileFields = 'id,nickname,avatar_url,banner_url,status,bio,clan,role';
+  const profileFields = 'id,nickname,avatar_url,banner_url,status,bio,clan,role,game_role';
   const achievementFields = 'id,name,description,icon,color';
   const applicationFields = 'id,user_id,nickname,age,discord,experience,reason,status,admin_comment,created_at';
   const newsFields = 'id,title,content,category,created_at';
   const roles = { player: 'Игрок', member: 'Участник', commander: 'Командир', leader: 'Лидер' };
   const statusLabels = { pending: 'На рассмотрении', accepted: 'Принята', rejected: 'Отклонена' };
   const medalIcons = { crown: '👑', 'flower-2': '🌸', swords: '⚔️', star: '⭐', trophy: '🏆' };
+  const warMedals = {
+    first_war: { name: 'Боевое крещение', description: 'Сыграть в первой опубликованной КВ', icon: 'swords' },
+    ten_wars: { name: 'Ветеран КВ', description: 'Сыграть в 10 опубликованных КВ', icon: 'trophy' },
+    twenty_kills: { name: 'Машина фрагов', description: 'Сделать 20 убийств за одну КВ', icon: 'star' },
+  };
+  const notificationOptions = [
+    ['notify_applications', 'Решения по заявкам'],
+    ['notify_awards', 'Награды от руководства'],
+    ['follow_news', 'Новости клана'],
+    ['follow_tournaments', 'Объявления о турнирах'],
+    ['follow_wars', 'Опубликованные КВ'],
+  ];
+  const defaultSettings = { notify_applications: true, notify_awards: true };
   const newsCategories = ['Объявление', 'Турнир', 'Итоги недели', 'Общее'];
-  const dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' });
+  let dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' });
+  let playerSettings = defaultSettings;
+  let recoverySession = false;
   const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
   const rpoIdPattern = /^[1-9]\d{0,17}$/;
   const rpoOrigin = 'https://rpogaming.ru';
@@ -77,6 +92,49 @@
 
   function message(text) { return node('p', text, 'community-empty'); }
   function time(date) { return date ? dateFormat.format(new Date(date)) : ''; }
+
+  function applyPlayerSettings(settings) {
+    playerSettings = { ...defaultSettings, ...settings };
+    try {
+      dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short', timeZone: playerSettings.time_zone || undefined });
+    } catch {
+      dateFormat = new Intl.DateTimeFormat('ru', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+  }
+
+  async function savePlayerSettings(owner, change) {
+    const settings = await take(db.from('sakura_player_settings')
+      .upsert({ user_id: owner, ...change }, { onConflict: 'user_id', defaultToNull: false }).select().single());
+    if (user?.id === owner) applyPlayerSettings(settings);
+  }
+
+  function personalNotifications(query) {
+    if (playerSettings.notify_applications === false) query = query.neq('type', 'application');
+    if (playerSettings.notify_awards === false) query = query.neq('type', 'achievement');
+    return query;
+  }
+
+  function clanFeed() {
+    if (!playerSettings.follow_news && !playerSettings.follow_tournaments && !playerSettings.follow_wars) return Promise.resolve([]);
+    return take(db.rpc('sakura_clan_feed')).catch(() => []);
+  }
+
+  function timeZonePanel(owner) {
+    const fromDevice = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zones = [...new Set(['UTC', 'Asia/Qyzylorda', 'Asia/Almaty', 'Europe/Moscow', fromDevice,
+      playerSettings.time_zone, ...(Intl.supportedValuesOf?.('timeZone') || [])].filter(Boolean))].sort();
+    const status = node('small', 'Сейчас: ' + (playerSettings.time_zone || fromDevice));
+    const editor = form([
+      selectField('Часовой пояс', 'time_zone', [['', 'Как на устройстве'], ...zones.map((zone) => [zone, zone.replaceAll('_', ' ')])], playerSettings.time_zone || ''),
+    ], 'Сохранить часовой пояс', async (element) => {
+      const zone = value(element, 'time_zone') || null;
+      if (zone && !zones.includes(zone)) throw { userText: 'Выберите часовой пояс из списка.' };
+      await savePlayerSettings(owner, { time_zone: zone });
+      status.textContent = 'Сейчас: ' + (playerSettings.time_zone || fromDevice);
+      return 'Часовой пояс сохранён.';
+    });
+    return panel(node('h3', 'Время на сайте'), status, editor);
+  }
 
   function makeField(labelText, name, properties = {}, tag = 'input') {
     const label = node('label', labelText);
@@ -424,6 +482,8 @@
     updatePresence(meta, profile.role, presence);
     const about = node('div');
     about.append(heading, meta);
+    const role = window.sakuraPlayerUI?.roleBadge(profile.game_role);
+    if (role) about.append(role);
     const avatar = photo(profile.avatar_url, '', 'community-avatar');
     const portrait = avatar && !linked ? photoViewerLink(avatar, 'Открыть фото профиля', true) : avatar;
     row.append(portrait || node('span', profile.nickname?.slice(0, 1) || '🌸', 'community-avatar'), about);
@@ -452,6 +512,40 @@
 
   function escapeFilter(text) { return text.replace(/[\\%_*]/g, '\\$&'); }
 
+  async function showProgress(target, owner, current) {
+    try {
+      const id = await linkedRpoId(owner);
+      if (!current()) return;
+      if (!id) {
+        target.replaceChildren(link('Привязать профиль RPO Fire', '#account/edit', 'player-link'));
+        return;
+      }
+      const sources = await Promise.allSettled(['history', 'stats'].map(async (name) => {
+        const response = await fetch('./data/' + name + '.json', { cache: 'no-cache' });
+        if (!response.ok) throw Error('Snapshot unavailable');
+        return response.json();
+      }));
+      if (!current()) return;
+      const snapshots = sources.flatMap((source) => source.status === 'fulfilled' ? source.value : []);
+      const result = window.sakuraPlayerUI?.comparePlayer(id, snapshots);
+      if (!result) {
+        target.replaceChildren(message('Прогресс появится после двух сохранённых снимков вашей статистики RPO.'));
+        return;
+      }
+      const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+      const metrics = node('dl', undefined, 'player-metrics');
+      for (const [label, change] of [['Опыт', result.exp], ['K/D', result.kd]]) {
+        const tile = node('div', undefined, 'tile player-metric');
+        tile.append(node('dt', label), node('dd', change === null ? '—' : number.format(change)));
+        metrics.append(tile);
+      }
+      target.replaceChildren(metrics, node('small', time(result.previous) + ' → ' + time(result.latest)));
+      if (result.kd === null) target.append(message('В предыдущем снимке пока нет K/D.'));
+    } catch {
+      if (current()) target.replaceChildren(message('Не удалось загрузить прогресс RPO.'));
+    }
+  }
+
   async function openProfiles(current, id, ownView = false) {
     const target = $(ownView ? 'account-content' : 'profile-results');
     if (!ownView) $('club-heading').hidden = Boolean(id);
@@ -459,10 +553,11 @@
       const back = ownView ? [] : [link('← Все профили', '#club', 'player-link')];
       target.replaceChildren(...back, message('Загрузка профиля…'));
       if (!uuidPattern.test(id)) { target.replaceChildren(...back, message('Профиль не найден.')); return; }
-      const [profile, presence, awards] = await Promise.all([
+      const [profile, presence, awards, automatic] = await Promise.all([
         take(db.from('profiles').select(profileFields).eq('id', id).maybeSingle()),
         presenceMap([id]).catch(() => null),
         take(db.from('user_achievements').select(`awarded_at,achievements(${achievementFields})`).eq('user_id', id).order('awarded_at', { ascending: false })).catch(() => null),
+        take(db.rpc('sakura_war_medals', { target: id })).catch(() => []),
       ]);
       if (!current()) return;
       if (!profile) { target.replaceChildren(...back, message('Профиль не найден.')); return; }
@@ -488,6 +583,7 @@
       achievements.append(node('h3', 'Достижения и медали'));
       const grid = node('div', undefined, 'community-grid');
       for (const award of awards || []) if (award.achievements) grid.append(medal(award.achievements, award.awarded_at));
+      for (const award of automatic || []) if (Object.hasOwn(warMedals, award.code)) grid.append(medal(warMedals[award.code], award.awarded_at));
       achievements.append(grid.childElementCount ? grid : message(awards ? 'У игрока пока нет наград.' : 'Награды временно недоступны.'));
 
       const profilePage = node('div', undefined, 'player-profile-page');
@@ -504,7 +600,14 @@
         profilePage.append(notice);
         accountNotice = '';
       }
-      profilePage.append(details, rpo, achievements);
+      profilePage.append(details, rpo);
+      if (ownView) {
+        const progress = node('div', undefined, 'community-stack');
+        progress.append(message('Загрузка прогресса…'));
+        profilePage.append(panel(node('h3', 'Мой прогресс в RPO Fire'), progress));
+        showProgress(progress, id, current);
+      }
+      profilePage.append(achievements);
       target.replaceChildren(profilePage);
       attachRpoStats(profile.id, rpo, source, current);
       window.sakuraPrepareRosterLinks?.().then(() => {
@@ -569,16 +672,52 @@
         await take(db.auth.signInWithPassword(credentials));
         return 'Вход выполнен.';
       });
-      content.replaceChildren(panel(actions(login, signup), authForm));
+      content.replaceChildren(panel(actions(login, signup), authForm,
+        ...(!register ? [link('Забыли пароль?', '#account/recover', 'player-link')] : [])));
     }
     content.className = 'community-narrow';
     render();
+  }
+
+  function recoveryForm(content, section) {
+    content.className = 'community-narrow';
+    const back = link('← К входу', '#account', 'player-link');
+    if (section === 'reset' && user && recoverySession) {
+      const editor = form([
+        makeField('Новый пароль', 'password', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true }),
+        makeField('Повторите пароль', 'repeat_password', { type: 'password', autocomplete: 'new-password', minLength: 8, required: true }),
+      ], 'Сохранить новый пароль', async (element) => {
+        const password = element.elements.password.value;
+        if (password !== element.elements.repeat_password.value) throw { userText: 'Пароли должны совпадать.' };
+        await take(db.auth.updateUser({ password }));
+        recoverySession = false;
+        accountNotice = 'Пароль обновлён.';
+        location.replace('#account');
+      });
+      content.replaceChildren(panel(node('h3', 'Новый пароль'), editor));
+      return;
+    }
+    const request = form([
+      makeField('Электронная почта', 'email', { type: 'email', autocomplete: 'email', required: true }),
+    ], 'Отправить ссылку', async (element) => {
+      await take(db.auth.resetPasswordForEmail(value(element, 'email'), {
+        redirectTo: new URL(location.pathname, location.origin).href,
+      }));
+      return 'Если для этого адреса есть аккаунт, на почту придёт ссылка для восстановления.';
+    });
+    content.replaceChildren(panel(node('h3', 'Восстановление доступа'),
+      ...(section === 'reset' ? [message('Откройте ссылку из письма или запросите новую.')] : []), request, back));
   }
 
   async function openAccount(current, section) {
     const content = $('account-content');
     $('account-notice').hidden = true;
     $('account-tabs').hidden = !user || Boolean(accountStatus.banned);
+    if (section === 'recover' || section === 'reset') {
+      $('account-tabs').hidden = true;
+      recoveryForm(content, section);
+      return;
+    }
     if (!user) { authForms(); return; }
     if (accountStatus.banned) {
       const notice = node('p', '', 'form-notice');
@@ -607,7 +746,14 @@
     content.className = 'community-stack community-narrow';
     if (section === 'notifications') {
       const inbox = panel();
-      content.replaceChildren(inbox);
+      const settings = form(notificationOptions.map(([key, label]) =>
+        makeField(label, key, { type: 'checkbox', checked: playerSettings[key] === true })),
+      'Сохранить уведомления', async (element) => {
+        await savePlayerSettings(owner, Object.fromEntries(notificationOptions.map(([key]) => [key, element.elements[key].checked])));
+        await Promise.all([refreshBadge(), renderInbox(inbox, owner, current)]);
+        return 'Настройки уведомлений сохранены.';
+      });
+      content.replaceChildren(panel(node('h3', 'Настройки уведомлений'), settings), inbox);
       await renderInbox(inbox, owner, current);
       return;
     }
@@ -625,18 +771,25 @@
     updatePreview();
     const presenceControl = node('div');
     presenceControl.hidden = true;
+    const gameRoles = window.sakuraPlayerUI?.roles;
     const profileForm = form([
       makeField('Игровой ник', 'nickname', { required: true, maxLength: 50, value: profile.nickname }),
       fileField('Фото профиля (аватар), до 5 МБ', 'avatar'), fileField('Баннер, до 10 МБ', 'banner'),
       makeField('Клан', 'clan', { maxLength: 80, value: profile.clan || '' }),
       makeField('Статус', 'status', { maxLength: 120, value: profile.status || '' }),
       makeField('О себе', 'bio', { maxLength: 1000, value: profile.bio || '' }, 'textarea'),
+      ...(gameRoles ? [selectField('Игровая роль', 'game_role', [['', 'Без роли'], ...Object.entries(gameRoles).map(([id, [label]]) => [id, label])], profile.game_role || '')] : []),
       presenceControl,
     ], 'Сохранить профиль', async (element) => {
       const change = Object.fromEntries(['nickname', 'clan', 'status', 'bio'].map((key) => [key, value(element, key)]));
       if (!change.nickname) throw { userText: 'Укажите игровой ник.' };
       const presenceField = element.elements.namedItem('presence');
       if (presenceField) change.show_presence = presenceField.checked;
+      if (gameRoles) {
+        const role = value(element, 'game_role');
+        if (role && !Object.hasOwn(gameRoles, role)) throw { userText: 'Выберите игровую роль из списка.' };
+        change.game_role = role || null;
+      }
       const newImages = [];
       const oldImages = [];
       try {
@@ -666,7 +819,7 @@
     const notice = node('p', '', 'form-notice');
     notice.setAttribute('role', 'status');
     const profileHeader = panel(preview, actions(button('Выйти', (clicked) => withButton(clicked, async () => { await take(db.auth.signOut({ scope: 'local' })); }, notice))), notice);
-    content.replaceChildren(profileHeader, rpoSettings(owner, current), panel(node('h3', 'Редактировать профиль'), profileForm));
+    content.replaceChildren(profileHeader, rpoSettings(owner, current), panel(node('h3', 'Редактировать профиль'), profileForm), timeZonePanel(owner));
     presenceMap([owner]).then((states) => {
       if (!current()) return;
       presence = states?.get(owner);
@@ -681,9 +834,13 @@
   async function refreshBadge() {
     if (!db || !user) return;
     const owner = user.id;
-    const result = await db.from('notifications').select('id', { head: true, count: 'exact' }).eq('user_id', owner).eq('is_read', false);
+    const [result, feed] = await Promise.all([
+      personalNotifications(db.from('notifications').select('id', { head: true, count: 'exact' }).eq('user_id', owner).eq('is_read', false)),
+      clanFeed(),
+    ]);
     if (!result.error && user?.id === owner) {
-      const count = result.count ? ` (${result.count})` : '';
+      const total = (result.count || 0) + (Number(feed?.[0]?.unread_count) || 0);
+      const count = total ? ` (${total})` : '';
       $('account-link').textContent = 'Мой профиль' + count;
       $('account-notifications-tab').textContent = 'Уведомления' + count;
     }
@@ -691,19 +848,39 @@
 
   async function renderInbox(target, owner, current, page = 0) {
     const size = 20;
-    const rows = await take(db.from('notifications').select('id,title,message,type,is_read,created_at').eq('user_id', owner).order('created_at', { ascending: false }).order('id').range(page * size, (page + 1) * size));
+    const [rows, feed] = await Promise.all([
+      take(personalNotifications(db.from('notifications').select('id,title,message,type,is_read,created_at').eq('user_id', owner))
+        .order('created_at', { ascending: false }).order('id').range(page * size, (page + 1) * size)),
+      page === 0 ? clanFeed() : [],
+    ]);
     if (!current()) return;
     const feedback = node('p', '', 'form-notice');
     feedback.setAttribute('role', 'status');
     const go = (next) => renderInbox(target, owner, current, next).catch((error) => { feedback.textContent = errorText(error); });
     const mark = async (id) => {
-      let query = db.from('notifications').update({ is_read: true }).eq('user_id', owner).eq('is_read', false);
+      let query = personalNotifications(db.from('notifications').update({ is_read: true }).eq('user_id', owner).eq('is_read', false));
       if (id) query = query.eq('id', id);
       await take(query);
       await Promise.all([go(page), refreshBadge()]);
     };
     target.replaceChildren(feedback);
-    if (!rows.length) target.append(message('Уведомлений пока нет.'));
+    if (feed?.length) {
+      const updates = node('div', undefined, 'community-stack');
+      updates.append(node('h3', 'Обновления клана'));
+      for (const entry of feed) {
+        const href = entry.href === '#news' || uuidPattern.test(entry.href?.slice(6) || '') && entry.href?.startsWith('#wars/')
+          ? entry.href : '#home';
+        const card = panel(link(entry.title, href, 'player-link'), node('small', entry.category + ' · ' + time(entry.created_at)));
+        if (entry.unread) card.classList.add('community-unread');
+        updates.append(card);
+      }
+      if (feed.some((entry) => entry.unread)) updates.append(button('Прочитать обновления клана', (clicked) => withButton(clicked, async () => {
+        await savePlayerSettings(owner, { feed_seen_at: feed[0].created_at });
+        await Promise.all([go(0), refreshBadge()]);
+      }, feedback)));
+      target.append(updates);
+    }
+    if (!rows.length && !feed?.length) target.append(message('Уведомлений пока нет.'));
     for (const row of rows.slice(0, size)) {
       const card = panel(node('strong', row.title), node('p', row.message), node('small', time(row.created_at)));
       if (!row.is_read) {
@@ -1118,7 +1295,7 @@
       if (!canModerate) { editor.append(message('Управлять пользователями может лидер клана.')); return; }
       const { openModeration } = await import('./moderation.js');
       if (current()) await openModeration(editor, current, {
-        db, node, link, button, panel, actions, message, take, errorText, makeField, selectField, form, value, withButton, paging, time,
+        db, node, link, button, panel, actions, message, take, errorText, makeField, selectField, form, value, withButton, paging, time, parseRpoId, rpoLink,
       });
       return;
     }
@@ -1142,7 +1319,7 @@
 
   async function loadRosterProfiles(current) {
     const fields = 'id,nickname,avatar_url';
-    let columns = fields + ',rpo_player_id';
+    let columns = fields + ',rpo_player_id,game_role';
     const profiles = [];
     const size = 200;
     const fetchPage = (offset) => take(db.from('profiles').select(columns).order('id').range(offset, offset + size - 1));
@@ -1152,8 +1329,13 @@
         rows = await fetchPage(offset);
       } catch (error) {
         if (offset || !['42703', '42501', 'PGRST204'].includes(error?.code)) throw error;
-        columns = fields;
-        rows = await fetchPage(offset);
+        columns = fields + ',rpo_player_id';
+        try { rows = await fetchPage(offset); }
+        catch (fallbackError) {
+          if (!['42703', '42501', 'PGRST204'].includes(fallbackError?.code)) throw fallbackError;
+          columns = fields;
+          rows = await fetchPage(offset);
+        }
       }
       if (!current()) return;
       for (const profile of rows) {
@@ -1163,6 +1345,7 @@
             nickname: profile.nickname,
             avatar: safeImage(profile.avatar_url),
             rpoId: rpoIdPattern.test(profile.rpo_player_id) ? profile.rpo_player_id : null,
+            gameRole: profile.game_role,
           });
         }
       }
@@ -1209,11 +1392,11 @@
       else if (page === 'club') await openProfiles(current, id);
       else if (page === 'gallery') await openGallery(current);
       else if (page === 'account') {
-        if (!user && id) {
+        if (!user && id && !['recover', 'reset'].includes(id)) {
           location.replace('#account');
           return;
         }
-        await openAccount(current, id === 'edit' || id === 'notifications' ? id : 'profile');
+        await openAccount(current, ['edit', 'notifications', 'recover', 'reset'].includes(id) ? id : 'profile');
         if (!user && authIssue) {
           $('account-notice').hidden = false;
           $('account-notice').textContent = authIssue;
@@ -1240,16 +1423,19 @@
     staff = false;
     canModerate = false;
     accountStatus = {};
+    applyPlayerSettings();
     $('admin-link').hidden = true;
     $('account-link').textContent = 'Мой профиль';
     $('account-notifications-tab').textContent = 'Уведомления';
     if (next) {
       authIssue = '';
-      const [result, moderation, status] = await Promise.all([
+      const [result, moderation, status, personalSettings] = await Promise.all([
         db.rpc('is_staff'), db.rpc('sakura_can_moderate'), db.rpc('sakura_account_status'),
+        db.from('sakura_player_settings').select().eq('user_id', next.id).maybeSingle(),
       ]);
       if (version !== authVersion) return;
       accountStatus = !status.error && status.data ? status.data : {};
+      if (!personalSettings.error) applyPlayerSettings(personalSettings.data);
       staff = !accountStatus.banned && !result.error && result.data === true;
       canModerate = staff && !moderation.error && moderation.data === true;
       $('admin-link').hidden = !staff;
@@ -1265,11 +1451,16 @@
   if (!db) { routeCommunity(); return; }
   if (confirmation.has('error')) {
     history.replaceState(null, '', `${location.pathname}${location.search}#account`);
-    authIssue = 'Ссылка подтверждения недействительна или истекла. Запросите новое письмо через регистрацию.';
+    authIssue = 'Ссылка из письма недействительна или истекла. Запросите новую ссылку.';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   }
   db.auth.onAuthStateChange((_event, session) => {
     setTimeout(() => {
+      if (_event === 'PASSWORD_RECOVERY' && session) {
+        recoverySession = true;
+        history.replaceState(null, '', `${location.pathname}${location.search}#account/reset`);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      }
       if (session && signupReturn) {
         signupReturn = false;
         accountNotice = 'Почта подтверждена. Заполните игровой профиль.';
