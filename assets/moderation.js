@@ -1,11 +1,11 @@
-const profileColumns = 'id,nickname,role,clan,status,bio,avatar_url,banner_url';
+const profileColumns = 'id,nickname,role,clan,status,bio,avatar_url,banner_url,rpo_player_id';
 const labels = {
   ban: 'Бан', unban: 'Бан снят', mute: 'Мут', unmute: 'Мут снят', edit_profile: 'Профиль обновлён',
 };
 const durations = [['1','1 час'],['24','1 день'],['168','7 дней'],['720','30 дней'],['permanent','Бессрочно']];
 
 export async function openModeration(target, current, helpers) {
-  const { db, node, link, button, panel, actions, message, take, errorText, makeField, selectField, form, value, withButton, paging, time } = helpers;
+  const { db, node, link, button, panel, actions, message, take, errorText, makeField, selectField, form, value, withButton, paging, time, parseRpoId, rpoLink } = helpers;
   const search = Object.assign(node('input'), { type:'search', placeholder:'Поиск по нику', maxLength:50 });
   search.setAttribute('aria-label', 'Поиск пользователя по нику');
   const list = node('div', undefined, 'user-admin-list');
@@ -50,6 +50,18 @@ export async function openModeration(target, current, helpers) {
         if (active()) { await showProfile(id, 'Профиль обновлён.'); load(0); }
       });
       detail.replaceChildren(heading, panel(node('h3', 'Редактировать профиль'), edit));
+      const rpoEdit = form([
+        makeField('Ссылка на профиль или ID игрока RPO', 'rpo', { value: profile.rpo_player_id || '', maxLength: 250 }),
+      ], 'Сохранить привязку RPO', async (element) => {
+        const input = value(element, 'rpo');
+        const id = input ? parseRpoId(input) : null;
+        if (input && !id) throw { userText: 'Введите ID игрока или ссылку с rpogaming.ru.' };
+        await take(db.rpc('sakura_set_player_rpo', { target: profile.id, player_id: id }));
+        if (active()) await showProfile(profile.id, id ? 'Профиль RPO привязан.' : 'Привязка RPO удалена.');
+      });
+      detail.append(panel(node('h3', 'Профиль RPO Fire'),
+        ...(profile.rpo_player_id ? [rpoLink(profile.rpo_player_id)] : []),
+        node('small', 'Чтобы отвязать профиль, очистите поле и сохраните.'), rpoEdit));
       if (!['leader','commander'].includes(profile.role)) {
         const controls = form([
           selectField('Действие', 'action', [['ban','Заблокировать аккаунт'],['mute','Выдать мут']], 'ban'),
