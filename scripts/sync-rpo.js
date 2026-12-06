@@ -34,7 +34,7 @@ export function updateWeeklyHistory(previous, current) {
     return Number.isFinite(earlier) && Number.isFinite(exp) && exp >= earlier ? [{ name, gain: exp - earlier }] : [];
   }).sort((a, b) => b.gain - a.gain);
   if (!trimmed.length || cutoff - Date.parse(trimmed.at(-1).updated) >= historySpan) {
-    trimmed.push({ updated: current.updated, players: current.players.map(({ path, exp, name }) => ({ path, exp, name })) });
+    trimmed.push({ updated: current.updated, players: current.players.map(({ path, exp, kd, name }) => ({ path, exp, kd, name })) });
   }
   return { history: trimmed, weekly, baseline: base?.updated ?? null };
 }

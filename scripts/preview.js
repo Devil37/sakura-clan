@@ -5,7 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const port = Number(process.env.SAKURA_PORT || 3000);
 
 const server = createServer(async (request, response) => {
@@ -15,9 +15,9 @@ const server = createServer(async (request, response) => {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    if (pathname === '/api/clan') {
+    if (pathname === '/api/clan' || pathname === '/api/rpo-profile') {
       try {
-        const { default: handler } = await import('../api/clan.js');
+        const { default: handler } = await (pathname === '/api/clan' ? import('../api/clan.js') : import('../api/rpo-profile.js'));
         await handler(request, {
           setHeader: (key, value) => response.setHeader(key, value),
           status: (code) => ({ json: (value) => response.writeHead(code, { 'Content-Type': types['.json'] }).end(JSON.stringify(value)) }),
@@ -27,13 +27,13 @@ const server = createServer(async (request, response) => {
       }
       return;
     }
-    if (pathname !== '/' && pathname !== '/index.html' && !/^\/(?:assets|data)\//.test(pathname)) {
+    if (!['/', '/index.html', '/manifest.webmanifest'].includes(pathname) && !/^\/(?:assets|data)\//.test(pathname)) {
       response.writeHead(404).end();
       return;
     }
     const file = resolve(root, pathname === '/' ? 'index.html' : '.' + pathname);
     const directories = ['assets', 'data'].map((dir) => resolve(root, dir) + sep);
-    if (file !== resolve(root, 'index.html') && !directories.some((dir) => file.startsWith(dir))) {
+    if (![resolve(root, 'index.html'), resolve(root, 'manifest.webmanifest')].includes(file) && !directories.some((dir) => file.startsWith(dir))) {
       response.writeHead(404).end();
       return;
     }
