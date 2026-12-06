@@ -91,7 +91,9 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
     for (const player of players) {
       const row = body.insertRow();
       const name = row.insertCell();
-      if (player.profile_id && uuid.test(player.profile_id)) name.append(link(player.nickname, '#club/' + player.profile_id, 'player-link'));
+      const profile = player.profile_id && uuid.test(player.profile_id) ? '#club/' + player.profile_id
+        : player.team === 'sakura' || weekly ? window.sakuraRosterLink?.(player.nickname) : undefined;
+      if (profile) name.append(link(player.nickname, profile, 'player-link'));
       else name.textContent = player.nickname;
       if (weekly) row.insertCell().textContent = player.games;
       for (const [stat] of stats) row.insertCell().textContent = player[stat];
@@ -128,7 +130,8 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
         teams.append(panel(node('h3', name), players.length ? rankingTable(players) : message('Состав команды отсутствует на скриншоте.')));
       }
       const image = node('div');
-      target.replaceChildren(back, hero, teams, panel(node('h3', 'Скриншот матча'), image));
+      const share = button('Скопировать ссылку', (clicked) => window.sakuraShare('#wars/' + match.id, clicked));
+      target.replaceChildren(actions(back, share), hero, teams, panel(node('h3', 'Скриншот матча'), image));
       await screenshot(match.screenshot_path, image, current);
       return;
     }
