@@ -98,6 +98,7 @@
   }
 
   function errorText(error) {
+    if (error?.message === 'sakura_recruitment_closed') return 'Набор в клан закрыт.';
     if (error?.message === 'sakura_banned') return 'Ваш аккаунт заблокирован на сайте клана.';
     if (error?.message === 'sakura_muted') return 'Мут активен. Публикации и комментарии временно недоступны.';
     if (error?.code === '42501') return 'У аккаунта нет доступа к этому действию.';
@@ -493,6 +494,7 @@
       if (!ownView) {
         const controls = node('div', undefined, 'community-actions player-profile-toolbar');
         controls.append(...back);
+        controls.append(button('Скопировать ссылку', (clicked) => window.sakuraShare('#club/' + profile.id, clicked)));
         if (user?.id === profile.id) controls.append(link('Мой профиль', '#account', 'btn secondary'));
         profilePage.append(controls);
       }
@@ -505,6 +507,10 @@
       profilePage.append(details, rpo, achievements);
       target.replaceChildren(profilePage);
       attachRpoStats(profile.id, rpo, source, current);
+      window.sakuraPrepareRosterLinks?.().then(() => {
+        const trophy = current() && window.sakuraWeeklyBadge?.(profile.nickname);
+        if (trophy) summary.append(trophy);
+      });
       wars.then((feature) => { if (current()) feature?.playerHistory(profilePage, profile, current); });
       return;
     }
@@ -710,16 +716,34 @@
     if (page || rows.length > size) target.append(paging(page, rows.length > size, go));
   }
 
+  async function recruitmentSettings() {
+    return take(db.from('sakura_recruitment').select('is_open,requirements').eq('id', 1).single());
+  }
+
+  function recruitmentStatus(settings) {
+    return node('p', settings.is_open ? 'Набор открыт' : 'Набор закрыт',
+      'recruitment-status ' + (settings.is_open ? 'recruitment-open' : 'recruitment-closed'));
+  }
+
   async function openJoin(current) {
     const target = $('join-content');
-    if (!user) { target.replaceChildren(link('Войти и подать заявку', '#account', 'btn secondary')); return; }
-    const owner = user.id;
-    const [profile, rows] = await Promise.all([
-      take(db.from('profiles').select('nickname').eq('id', owner).maybeSingle()),
-      take(db.from('clan_applications').select('id,status,admin_comment,created_at').eq('user_id', owner).order('created_at', { ascending: false }).limit(10)),
+    const owner = user?.id;
+    const [settings, profile, rows] = await Promise.all([
+      recruitmentSettings().catch(() => null),
+      owner ? take(db.from('profiles').select('nickname').eq('id', owner).maybeSingle()) : null,
+      owner ? take(db.from('clan_applications').select('id,status,admin_comment,created_at').eq('user_id', owner).order('created_at', { ascending: false }).limit(10)) : [],
     ]);
     if (!current()) return;
     target.replaceChildren();
+    if (settings) {
+      const status = panel(recruitmentStatus(settings));
+      if (settings.requirements) status.append(node('p', settings.requirements, 'community-text'));
+      target.append(status);
+    }
+    if (!owner) {
+      if (settings?.is_open !== false) target.append(link('Войти и подать заявку', '#account', 'btn secondary'));
+      return;
+    }
     if (rows.length) {
       const history = panel(node('strong', 'Последние заявки'));
       for (const row of rows) {
@@ -728,7 +752,7 @@
       }
       target.append(history);
     }
-    if (rows.some((row) => ['pending', 'accepted'].includes(row.status))) return;
+    if (settings?.is_open === false || rows.some((row) => ['pending', 'accepted'].includes(row.status))) return;
     const apply = form([
       makeField('Игровой ник', 'nickname', { required: true, maxLength: 50, value: profile?.nickname || '' }),
       makeField('Возраст', 'age', { type: 'number', min: 1, max: 120, required: true }),
@@ -1001,6 +1025,67 @@
     await load();
   }
 
+  async function openRecruitment(target, current) {
+    const settings = await recruitmentSettings();
+    if (!current()) return;
+    let state = recruitmentStatus(settings);
+    const editor = form([
+      makeField('Набор открыт', 'is_open', { type: 'checkbox', checked: settings.is_open }),
+      makeField('Требования к кандидатам', 'requirements', { maxLength: 1500, value: settings.requirements }, 'textarea'),
+    ], 'Сохранить настройки', async (element) => {
+      const saved = await take(db.from('sakura_recruitment').update({
+        is_open: element.elements.is_open.checked,
+        requirements: value(element, 'requirements'),
+      }).eq('id', 1).select('is_open,requirements').single());
+      if (current()) {
+        const next = recruitmentStatus(saved);
+        state.replaceWith(next);
+        state = next;
+      }
+      return 'Настройки сохранены.';
+    });
+    target.replaceChildren(panel(node('h3', 'Набор в клан'), state, editor));
+  }
+
+  function adminOverview(current) {
+    const grid = node('div', undefined, 'admin-overview');
+    const add = (label, href) => {
+      const tile = link('', href, 'tile');
+      const value = node('strong', 'Загрузка…');
+      tile.append(node('span', label), value);
+      grid.append(tile);
+      return value;
+    };
+    const pending = add('Новые заявки', '#admin/applications');
+    const drafts = add('Черновики КВ', '#admin/wars');
+    const rpo = add('Снимок статистики RPO', '#personal');
+    const recruitment = add('Набор в клан', '#admin/recruitment');
+    const show = async (output, read) => {
+      try {
+        const value = await read();
+        if (current()) output.textContent = value;
+      } catch {
+        if (current()) output.textContent = 'Недоступно';
+      }
+    };
+    const count = async (query) => {
+      const result = await query;
+      if (result.error || !Number.isInteger(result.count)) throw result.error || Error('Missing count');
+      return result.count.toLocaleString('ru-RU');
+    };
+    show(pending, () => count(db.from('clan_applications').select('id', { count: 'exact', head: true }).eq('status', 'pending')));
+    show(drafts, () => count(db.from('clan_war_matches').select('id', { count: 'exact', head: true }).is('published_at', null)));
+    show(rpo, async () => {
+      const response = await fetch('./data/stats.json', { cache: 'no-cache' });
+      if (!response.ok) throw Error('Snapshot unavailable');
+      const { updated } = await response.json();
+      if (!Number.isFinite(Date.parse(updated))) throw Error('Snapshot date unavailable');
+      return time(updated);
+    });
+    show(recruitment, async () => (await recruitmentSettings()).is_open ? 'Открыт' : 'Закрыт');
+    return panel(node('h3', 'Сводка'), grid);
+  }
+
   async function openAdmin(current, section) {
     const target = $('admin-content');
     if (!staff) {
@@ -1010,10 +1095,23 @@
     }
     target.className = 'community-stack';
     const adminLinks = actions(
-      link('Управление кланом', '#admin', 'btn secondary'),
+      link('Сводка', '#admin', 'btn secondary'),
+      link('Заявки', '#admin/applications', 'btn secondary'),
+      link('Набор', '#admin/recruitment', 'btn secondary'),
       link('Матчи КВ', '#admin/wars', 'btn secondary'),
     );
     if (canModerate) adminLinks.append(link('Пользователи', '#admin/users', 'btn secondary'));
+    if (section === 'applications') {
+      target.replaceChildren(adminLinks, applicationsPanel(current));
+      return;
+    }
+    if (section === 'recruitment') {
+      const editor = node('div');
+      target.replaceChildren(adminLinks, editor);
+      try { await openRecruitment(editor, current); }
+      catch (error) { if (current()) editor.replaceChildren(message(errorText(error))); }
+      return;
+    }
     if (section === 'users') {
       const editor = node('div', undefined, 'community-stack');
       target.replaceChildren(adminLinks, node('h3', 'Пользователи'), editor);
@@ -1035,7 +1133,7 @@
     }
     const awards = node('div');
     const news = node('div');
-    target.replaceChildren(adminLinks, applicationsPanel(current), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
+    target.replaceChildren(adminLinks, adminOverview(current), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
     await Promise.all([
       awardsPanel(current).then((panel) => { if (panel) awards.replaceChildren(panel); }).catch((error) => { if (current()) awards.replaceChildren(message(errorText(error))); }),
       adminNews(news, current).catch((error) => { if (current()) news.append(message(errorText(error))); }),
@@ -1069,6 +1167,9 @@
         }
       }
       if (rows.length < size) {
+        const presence = await presenceMap(profiles.map((profile) => profile.id)).catch(() => null);
+        if (!current()) return;
+        for (const profile of profiles) profile.presence = presence?.get(profile.id);
         window.setRosterProfiles?.(profiles);
         return;
       }
@@ -1080,14 +1181,13 @@
     const version = ++viewVersion;
     refreshRpoStats = undefined;
     const current = () => version === viewVersion;
-    if (page === 'stats') {
+    if (page === 'stats' || page === 'weekly') {
       const feature = await wars;
-      if (current()) await feature?.refreshLatest(current);
-      return;
-    }
-    if (page === 'weekly') {
-      const feature = await wars;
-      if (current()) await feature?.openRankings($('war-rankings'), current);
+      if (current() && id === 'wars') await window.sakuraPrepareRosterLinks?.();
+      if (current() && id === 'wars') await Promise.all([
+        feature?.refreshLatest(current),
+        feature?.openRankings($('war-rankings'), current),
+      ]);
       return;
     }
     if (page === 'personal' || page === 'roster') {
@@ -1121,6 +1221,7 @@
       } else if (page === 'admin') await openAdmin(current, id);
       else if (page === 'wars') {
         const feature = await wars;
+        if (current() && id) await window.sakuraPrepareRosterLinks?.();
         if (!current()) return;
         if (feature) await feature.openArchive($(target), id, current);
         else $(target).replaceChildren(message('Архив КВ не загрузился. Перезагрузите страницу.'));
@@ -1190,13 +1291,17 @@
     }
     await heartbeat();
     await Promise.all([refreshPresence(), refreshBadge()]);
+    if (/^#(?:personal|roster)(?:\/|$)/.test(location.hash)) {
+      const current = viewVersion;
+      await loadRosterProfiles(() => current === viewVersion).catch(() => {});
+    }
   };
   setInterval(refreshActivity, 45_000);
   setInterval(() => { if (!document.hidden) refreshRpoStats?.(); }, 300_000);
   let hidden = document.hidden;
   document.addEventListener('visibilitychange', () => {
     if (hidden && !document.hidden) refreshActivity();
-    if (hidden && !document.hidden && ['#stats', '#wars', '#weekly'].includes(location.hash)) routeCommunity();
+    if (hidden && !document.hidden && /^#(?:stats|wars|weekly)(?:\/|$)/.test(location.hash)) routeCommunity();
     hidden = document.hidden;
   });
   routeCommunity();
