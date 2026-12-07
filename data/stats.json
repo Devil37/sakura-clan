@@ -9,7 +9,7 @@
     [
       "Шпулька",
       "Командир",
-      270,
+      290,
       "/profile/76518"
     ],
     [
@@ -49,9 +49,9 @@
       "/profile/82503"
     ],
     [
-      "Файер",
+      "dev1ce",
       "Участник",
-      100,
+      110,
       "/profile/52308"
     ],
     [
@@ -163,14 +163,14 @@
     {
       "name": "Шпулька",
       "role": "Командир",
-      "contribution": 270,
+      "contribution": 290,
       "path": "/profile/76518",
-      "exp": 43129620,
+      "exp": 43174351,
       "kd": 1.33,
-      "kills": 79237,
-      "deaths": 59796,
-      "wins": 2955,
-      "losses": 2386,
+      "kills": 79282,
+      "deaths": 59822,
+      "wins": 2956,
+      "losses": 2387,
       "win": 55,
       "head": 0
     },
@@ -259,16 +259,16 @@
       "head": 0
     },
     {
-      "name": "Файер",
+      "name": "dev1ce",
       "role": "Участник",
-      "contribution": 100,
+      "contribution": 110,
       "path": "/profile/52308",
-      "exp": 10579968,
+      "exp": 10613541,
       "kd": 1.41,
-      "kills": 12809,
-      "deaths": 9106,
-      "wins": 455,
-      "losses": 696,
+      "kills": 12844,
+      "deaths": 9126,
+      "wins": 456,
+      "losses": 697,
       "win": 40,
       "head": 0
     },
@@ -485,18 +485,18 @@
   ],
   "count": 24,
   "rank": 42,
-  "activity": 4337,
+  "activity": 4367,
   "level": "C+",
   "wins": 5,
   "losses": 1,
   "rate": 83,
   "founded": "26.11.2026",
-  "updated": "2026-12-07T05:55:28.000Z",
+  "updated": "2026-12-07T09:19:29.895Z",
   "weekly": [],
   "baseline": null,
   "weeklyRanking": {
     "rank": 16,
     "points": 2048,
-    "updated": "2026-12-07T05:55:28.000Z"
+    "updated": "2026-12-07T09:19:29.895Z"
   }
 }
