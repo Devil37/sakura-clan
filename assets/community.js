@@ -386,7 +386,7 @@
         return card;
       }));
       metrics.hidden = false;
-      info.textContent = `${live ? 'Данные RPO Fire' : 'Последние сохранённые данные'} · ${time(data.updated)}`;
+      info.hidden = true;
     }
 
     try {
@@ -539,7 +539,7 @@
         tile.append(node('dt', label), node('dd', change === null ? '—' : number.format(change)));
         metrics.append(tile);
       }
-      target.replaceChildren(metrics, node('small', time(result.previous) + ' → ' + time(result.latest)));
+      target.replaceChildren(metrics, node('small', 'В сравнении с предыдущим замером'));
       if (result.kd === null) target.append(message('В предыдущем снимке пока нет K/D.'));
     } catch {
       if (current()) target.replaceChildren(message('Не удалось загрузить прогресс RPO.'));
@@ -1235,7 +1235,6 @@
     };
     const pending = add('Новые заявки', '#admin/applications');
     const drafts = add('Черновики КВ', '#admin/wars');
-    const rpo = add('Снимок статистики RPO', '#personal');
     const recruitment = add('Набор в клан', '#admin/recruitment');
     const show = async (output, read) => {
       try {
@@ -1252,13 +1251,6 @@
     };
     show(pending, () => count(db.from('clan_applications').select('id', { count: 'exact', head: true }).eq('status', 'pending')));
     show(drafts, () => count(db.from('clan_war_matches').select('id', { count: 'exact', head: true }).is('published_at', null)));
-    show(rpo, async () => {
-      const response = await fetch('./data/stats.json', { cache: 'no-cache' });
-      if (!response.ok) throw Error('Snapshot unavailable');
-      const { updated } = await response.json();
-      if (!Number.isFinite(Date.parse(updated))) throw Error('Snapshot date unavailable');
-      return time(updated);
-    });
     show(recruitment, async () => (await recruitmentSettings()).is_open ? 'Открыт' : 'Закрыт');
     return panel(node('h3', 'Сводка'), grid);
   }
