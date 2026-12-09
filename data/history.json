@@ -766,5 +766,160 @@
         "name": "[o].[o]"
       }
     ]
+  },
+  {
+    "updated": "2026-12-09T16:05:57.625Z",
+    "players": [
+      {
+        "path": "/profile/39508",
+        "exp": 11634225,
+        "kd": 2.03,
+        "name": "Акиничи"
+      },
+      {
+        "path": "/profile/84442",
+        "exp": 14179747,
+        "kd": 1.15,
+        "name": "Mammy"
+      },
+      {
+        "path": "/profile/51210",
+        "exp": 5972910,
+        "kd": 1.42,
+        "name": "Тринит"
+      },
+      {
+        "path": "/profile/76518",
+        "exp": 43590700,
+        "kd": 1.33,
+        "name": "Шпулька"
+      },
+      {
+        "path": "/profile/24757",
+        "exp": 17767524,
+        "kd": 2.56,
+        "name": "Ramzes"
+      },
+      {
+        "path": "/profile/52308",
+        "exp": 10703018,
+        "kd": 1.41,
+        "name": "dev1ce"
+      },
+      {
+        "path": "/profile/99738",
+        "exp": 5849822,
+        "kd": 2.1,
+        "name": "[.!.]"
+      },
+      {
+        "path": "/profile/76428",
+        "exp": 6486136,
+        "kd": 1.26,
+        "name": "Afgasha"
+      },
+      {
+        "path": "/profile/99724",
+        "exp": 2338240,
+        "kd": 1.18,
+        "name": "Tuk-Tuk"
+      },
+      {
+        "path": "/profile/82503",
+        "exp": 9304989,
+        "kd": 1.35,
+        "name": "~ЧуПа_ЧуПс~"
+      },
+      {
+        "path": "/profile/75244",
+        "exp": 416329,
+        "kd": 0.75,
+        "name": "LIBE"
+      },
+      {
+        "path": "/profile/99139",
+        "exp": 2610684,
+        "kd": 0.9,
+        "name": "МилФхАнтер"
+      },
+      {
+        "path": "/profile/102786",
+        "exp": 101398,
+        "kd": 1.61,
+        "name": "Sixmap"
+      },
+      {
+        "path": "/profile/25481",
+        "exp": 133372103,
+        "kd": 5.49,
+        "name": "xoxoxoxx"
+      },
+      {
+        "path": "/profile/98014",
+        "exp": 1723960,
+        "kd": 1.03,
+        "name": ".Ghost"
+      },
+      {
+        "path": "/profile/73243",
+        "exp": 3499176,
+        "kd": 2.21,
+        "name": "LarisaDolina"
+      },
+      {
+        "path": "/profile/74067",
+        "exp": 1227293,
+        "kd": 1.94,
+        "name": "Ьатарейка"
+      },
+      {
+        "path": "/profile/83536",
+        "exp": 1598294,
+        "kd": 0.89,
+        "name": "222RRR"
+      },
+      {
+        "path": "/profile/79730",
+        "exp": 4254135,
+        "kd": 1.69,
+        "name": "Satoru~"
+      },
+      {
+        "path": "/profile/83724",
+        "exp": 164720,
+        "kd": 0.95,
+        "name": "geg_MOPO3"
+      },
+      {
+        "path": "/profile/101853",
+        "exp": 149071,
+        "kd": 1.46,
+        "name": "Redmi"
+      },
+      {
+        "path": "/profile/102713",
+        "exp": 194145,
+        "kd": 2.73,
+        "name": "[o].[o]"
+      },
+      {
+        "path": "/profile/79685",
+        "exp": 4164442,
+        "kd": 1.07,
+        "name": "Dost"
+      },
+      {
+        "path": "/profile/100464",
+        "exp": 153951,
+        "kd": 0.54,
+        "name": "BiGShoT"
+      },
+      {
+        "path": "/profile/101292",
+        "exp": 151569,
+        "kd": 0.6,
+        "name": "ambree"
+      }
+    ]
   }
 ]
