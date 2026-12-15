@@ -1257,30 +1257,14 @@
 
   function adminRefresh() {
     const holder = node('div', undefined, 'community-stack');
-    const feedback = node('p', '', 'form-notice');
-    feedback.setAttribute('role', 'status');
-    const update = button('Обновить статистику RPO', async (clicked) => {
-      clicked.disabled = true;
-      clicked.textContent = 'Обновляю…';
-      feedback.hidden = true;
-      try {
-        const ok = await window.sakuraRefreshRpo?.();
-        if (!ok) {
-          feedback.textContent = 'RPO Fire временно недоступен. Показаны сохранённые данные.';
-          feedback.hidden = false;
-        } else {
-          feedback.textContent = 'Статистика RPO обновлена.';
-          feedback.hidden = false;
-        }
-      } catch {
-        feedback.textContent = 'RPO Fire временно недоступен. Показаны сохранённые данные.';
-        feedback.hidden = false;
-      } finally {
-        clicked.disabled = false;
-        clicked.textContent = 'Обновить статистику RPO';
-      }
-    });
-    holder.append(panel(node('h3', 'Статистика RPO'), node('p', 'Запросить свежий состав и показатели клана с сайта RPO Fire.', 'community-text'), update, feedback));
+    const run = link('Запустить обновление ↗', 'https://github.com/Devil37/sakura-clan/actions/workflows/update.yml', 'btn');
+    run.target = '_blank';
+    run.rel = 'noopener noreferrer';
+    holder.append(panel(
+      node('h3', 'Статистика RPO'),
+      node('p', 'Данные клана обновляются автоматически через GitHub Actions. Чтобы запустить обновление вручную, нажмите кнопку и на открывшейся странице выберите «Run workflow».', 'community-text'),
+      run,
+    ));
     return holder;
   }
 
