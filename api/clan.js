@@ -9,6 +9,9 @@ export async function readRpoPage(path, timeoutMs = 10_000) {
     headers: { Accept: 'text/html', 'Accept-Language': 'ru,en;q=0.5', 'User-Agent': 'Sakura-Clan (+https://sakura-clan.vercel.app/)' },
     signal: AbortSignal.timeout(timeoutMs),
   });
+  if (new URL(response.url).origin !== rpoOrigin) {
+    throw new Error('RPO перенаправил запрос на другой адрес.');
+  }
   if (!response.ok) throw new Error('RPO HTTP ' + response.status);
   const html = await response.text();
   if (/<title[^>]*>[^<]*(?:проверка пользователя|user verification|killbot)/i.test(html)) {
