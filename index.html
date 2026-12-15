@@ -219,6 +219,18 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .home-overview .home-war { grid-column: 1 / -1; }
 #war-latest-home { display: grid; gap: .6rem; justify-items: start; margin-bottom: .85rem; }
 #war-latest-home .player-link { color: #ff91bb; }
+.war-latest-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem 1.25rem; width: 100%; }
+.war-latest-body { display: grid; gap: .4rem; min-width: 0; }
+.war-latest-outcome { justify-self: start; padding: .2rem .6rem; border: 1px solid #ffd495; border-radius: 999px; color: #ffd495; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.war-latest-outcome[data-result="Победа"] { border-color: #70dfad; color: #70dfad; }
+.war-latest-outcome[data-result="Поражение"] { border-color: #ff8da2; color: #ff8da2; }
+.war-latest-teams { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .8rem; min-width: 0; }
+.war-latest-team { font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; }
+.war-latest-score { font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1; color: #fff3f9; font-variant-numeric: tabular-nums; }
+.war-latest-date { color: #b8a7b6; }
+.war-latest-mvp { color: #ffc2dd; }
+.war-latest-card > .btn { justify-self: end; }
+@media (max-width: 600px) { .war-latest-card { grid-template-columns: 1fr; } .war-latest-card > .btn { justify-self: start; } }
 </style><link rel="stylesheet" href="assets/community.css"/><link rel="manifest" href="manifest.webmanifest"/><meta name="theme-color" content="#100910"/><link rel="apple-touch-icon" href="assets/app-192.png"/><link rel="stylesheet" href="assets/portal-layout.css?v=player-features"/></head><body><header>
   <div class="topbar">
     <a class="brand" href="#home"><span class="emblem large"><img alt="" src="assets/emblem.webp"/></span>Сакура</a>

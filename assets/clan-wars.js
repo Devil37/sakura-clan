@@ -159,19 +159,48 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
     await load(0);
   }
 
+  function mvpPlayer(match) {
+    const team = (match.players || []).filter((player) => player.team === 'sakura');
+    if (!team.length) return null;
+    return team.reduce((best, player) => ((player.kills || 0) > (best.kills || 0) ? player : best));
+  }
+
+  function latestCard(match) {
+    const outcome = result(match);
+    const card = node('div', undefined, 'war-latest-card');
+    const badge = node('span', outcome, 'war-latest-outcome');
+    badge.dataset.result = outcome;
+    const teams = node('div', undefined, 'war-latest-teams');
+    const us = node('span', 'Сакура', 'war-latest-team');
+    const score = node('strong', match.sakura_score + ' : ' + match.opponent_score, 'war-latest-score');
+    const them = node('span', match.opponent, 'war-latest-team');
+    teams.append(us, score, them);
+    const date = node('small', matchDate(match.played_on), 'war-latest-date');
+    const body = node('div', undefined, 'war-latest-body');
+    body.append(badge, teams, date);
+    const mvp = mvpPlayer(match);
+    if (mvp && mvp.nickname) body.append(node('small', 'MVP по фрагам: ' + mvp.nickname + ' · ' + mvp.kills + '/' + mvp.deaths, 'war-latest-mvp'));
+    card.append(body, link('Разбор матча', '#wars/' + match.id, 'btn secondary'));
+    return card;
+  }
+
   async function refreshLatest(current = () => true) {
-    const targets = ['war-latest', 'war-latest-home'].map((id) => document.getElementById(id)).filter(Boolean);
-    if (!targets.length) return;
+    const home = document.getElementById('war-latest-home');
+    const stats = document.getElementById('war-latest');
+    if (!home && !stats) return;
     try {
-      const match = await take(ordered(published(summaryColumns)).limit(1).maybeSingle());
+      const match = await take(ordered(published(columns)).limit(1).maybeSingle());
       if (!current()) return;
-      for (const target of targets) {
-        target.replaceChildren(match
-          ? actions(matchLink(match), node('small', matchDate(match.played_on) + ' · ' + match.map_name))
-          : message('Матчи ещё не опубликованы.'));
-      }
+      if (home) home.replaceChildren(match
+        ? latestCard(match)
+        : message('Матчи ещё не опубликованы.'));
+      if (stats) stats.replaceChildren(match
+        ? actions(matchLink(match), node('small', matchDate(match.played_on) + ' · ' + match.map_name))
+        : message('Матчи ещё не опубликованы.'));
     } catch (error) {
-      if (current()) for (const target of targets) target.replaceChildren(message(issue(error)));
+      if (!current()) return;
+      if (home) home.replaceChildren(message(issue(error)));
+      if (stats) stats.replaceChildren(message(issue(error)));
     }
   }
 
