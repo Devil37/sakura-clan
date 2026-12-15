@@ -182,51 +182,6 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .war-table table { margin: 0; min-width: 0; }
 .war-table :is(td, th) { padding: .5rem .55rem; white-space: nowrap; }
 .war-ranking-panel { margin-top: 1.5rem; }
-@media (max-width: 720px) {
-  #stats .stats-subpanel:has(> #war-rankings) {
-    padding: 12px 8px 8px;
-    min-width: 0;
-  }
-  #stats .stats-subpanel:has(> #war-rankings) > h3 {
-    margin: 0 4px 10px;
-    font-size: 1rem;
-    line-height: 1.3;
-  }
-  #war-rankings .war-table { border-radius: 10px; }
-  #war-rankings table {
-    table-layout: fixed;
-    font-size: clamp(12px, 3.45vw, 14px);
-    font-variant-numeric: tabular-nums;
-  }
-  #war-rankings :is(th, td) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    padding: 8px 1px;
-    text-align: center;
-    line-height: 1.25;
-  }
-  #war-rankings :is(th, td):first-child {
-    width: 30%;
-    padding-left: 6px;
-    text-align: left;
-  }
-  #war-rankings th { font-size: 12px; letter-spacing: normal; text-transform: none; }
-  #war-rankings th:last-child { width: 16%; }
-  #war-rankings td:last-child { color: #ff9ac3; font-weight: 700; }
-  #war-rankings .player-link { white-space: normal; overflow-wrap: anywhere; }
-}
-@media (max-width: 560px) {
-  #war-rankings th:nth-child(2) { width: 18%; }
-  #war-rankings th:nth-child(3) { --short-label: "Уб."; }
-  #war-rankings th:nth-child(4) { --short-label: "См."; }
-  #war-rankings th:nth-child(5) { --short-label: "Асс."; }
-  #war-rankings th:nth-child(n+3):nth-child(-n+5) { font-size: 0; }
-  #war-rankings th:nth-child(n+3):nth-child(-n+5)::after {
-    content: var(--short-label);
-    font-size: 12px;
-  }
-}
-
 @media (max-width: 580px) {
   .war-player-fields { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .war-player-fields > label:first-child { grid-column: 1 / -1; }
@@ -276,7 +231,7 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
   <a data-stats-tab="wars" href="#stats/wars">Результаты КВ</a>
 </nav>
 <div data-stats-view="overview"><div class="stats"><a class="tile" href="#personal"><strong id="clan-member-count">23</strong><span>Состав и статистика ↗</span></a><div class="tile"><strong id="weekly-clan-rank">—</strong><span><a href="https://rpogaming.ru/public/ranking/clans" target="_blank" rel="noopener noreferrer">Рейтинг за неделю ↗</a></span></div><div class="tile"><strong id="weekly-clan-points">—</strong><span>Активность за неделю · очки</span></div><div class="tile"><strong id="clan-level">C</strong><span>Уровень</span></div></div><div class="panel" style="margin-top:12px"><small id="clan-founded"></small><button class="btn secondary" id="rpo-refresh" type="button">Обновить RPO</button><p id="rpo-status" role="status" hidden></p></div></div><div data-stats-view="wars" hidden><div class="panel"><h3>Клановые войны</h3><div class="wargrid"><div class="tile"><span>Сыграно КВ</span><strong data-war="total">6</strong></div><div class="tile"><span>Победы</span><strong data-war="wins">5</strong></div><div class="tile"><span>Поражения</span><strong data-war="losses">1</strong></div><div class="tile"><span>Винрейт</span><strong data-war="rate">83,3%</strong></div></div></div><div class="panel match" id="matches"><h3>⚔ Последнее КВ</h3><div id="war-latest" aria-live="polite"></div><a class="btn secondary" href="#wars">Все матчи КВ ↗</a></div><div class="panel stats-subpanel"><h3>Рейтинг КВ за последние 7 дней</h3><div id="war-rankings" aria-live="polite"></div></div></div>
-<div data-stats-view="weekly" hidden><h3>Прирост опыта за неделю</h3><p id="weeknote">Накопление истории: рейтинг прироста EXP появится после семи дней сбора.</p><div class="stats" id="podium"></div></div></section><section data-page="leadership"><h2>Руководство</h2><div class="stats"><div class="tile"><div class="rolebadge gold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 4-8 4 8 5-5-2 13H5z"/><path d="M5 22h14"/></svg></div><span>Лидер</span><strong id="clan-leader-name">Акиничи</strong></div><div class="tile"><div class="rolebadge rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 7-6 7 6M5 17l7-6 7 6"/></svg></div><span>Заместитель</span><strong>Шпулька</strong></div><div class="tile"><div class="rolebadge rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 11 7-6 7 6M5 17l7-6 7 6"/></svg></div><span>Заместитель</span><strong>Mammy</strong></div><div class="tile"><div class="rolebadge rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 4V3m6 1V3M8 9h8m-8 4h8m-8 4h5"/></svg></div><span>Секретарь</span><strong>Файер</strong></div><div class="tile"><div class="rolebadge rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 4V3m6 1V3M8 9h8m-8 4h8m-8 4h5"/></svg></div><span>Секретарь</span><strong>Тринит</strong></div></div></section><section data-page="personal" id="personal">
+<div data-stats-view="weekly" hidden><h3>Прирост опыта за неделю</h3><p id="weeknote">Накопление истории: рейтинг прироста EXP появится после семи дней сбора.</p><div class="stats" id="podium"></div></div></section><section data-page="leadership"><h2>Руководство</h2><div class="stats" id="leadership"></div></section><section data-page="personal" id="personal">
   <h2>Состав клана и статистика игроков</h2>
   <div id="roster-detail" hidden></div>
   <div class="filters">
@@ -359,7 +314,7 @@ function apply(d, saved = false) {
   roster = d.roster;
   document.getElementById('clan-member-count').textContent = d.count;
   document.getElementById('clan-level').textContent = d.level;
-  document.getElementById('clan-leader-name').textContent = roster.filter((player) => player[1] === 'Лидер').map((player) => player[0]).join(', ') || '—';
+  renderLeadership();
   document.getElementById('clan-founded').textContent = d.founded ? 'Основан ' + d.founded : '';
   redrawStatistics();
   return true;
@@ -395,7 +350,7 @@ async function refresh() {
     busy = false;
   }
 }
-let detailed={"roster":[["Акиничи","Лидер",190,"/profile/39508"],["Шпулька","Командир",250,"/profile/76518"],["Engeg","Участник",1030,"/profile/98490"],["Mammy","Участник",580,"/profile/84442"],["[.!.]","Участник",280,"/profile/99738"],["Tuk-Tuk","Участник",230,"/profile/99724"],["Afgasha","Участник",190,"/profile/76428"],["Алматинец","Участник",190,"/profile/82503"],["Файер","Участник",80,"/profile/52308"],["Ramzes","Участник",60,"/profile/24757"],["Тринит","Участник",60,"/profile/51210"],["МилФхАнтер","Участник",60,"/profile/99139"],["LIBE","Участник",50,"/profile/75244"],["Ьатарейка","Участник",10,"/profile/74067"],["222RRR","Участник",10,"/profile/83536"],["xoxoxoxx","Участник",0,"/profile/25481"],["Dost","Участник",0,"/profile/79685"],["geg_MOPO3","Участник",0,"/profile/83724"],[".Ghost","Участник",0,"/profile/98014"],["BiGShoT","Участник",0,"/profile/100464"],["Redmi","Участник",0,"/profile/101853"],["[o].[o]","Участник",0,"/profile/102713"],["Sixmap","Участник",0,"/profile/102786"]],"players":[{"name":"Акиничи","role":"Лидер","contribution":190,"path":"/profile/39508","exp":11634225,"kd":2.03,"kills":6376,"deaths":3135,"wins":596,"losses":733,"win":45,"head":0},{"name":"Шпулька","role":"Командир","contribution":250,"path":"/profile/76518","exp":42690413,"kd":1.32,"kills":78769,"deaths":59468,"wins":2938,"losses":2377,"win":55,"head":0},{"name":"Engeg","role":"Участник","contribution":1030,"path":"/profile/98490","exp":4452959,"kd":1.01,"kills":5929,"deaths":5843,"wins":112,"losses":240,"win":32,"head":0},{"name":"Mammy","role":"Участник","contribution":580,"path":"/profile/84442","exp":13530466,"kd":1.15,"kills":24582,"deaths":21314,"wins":1022,"losses":1321,"win":44,"head":0},{"name":"[.!.]","role":"Участник","contribution":280,"path":"/profile/99738","exp":5553886,"kd":2.15,"kills":4310,"deaths":2006,"wins":276,"losses":293,"win":49,"head":0},{"name":"Tuk-Tuk","role":"Участник","contribution":230,"path":"/profile/99724","exp":2252960,"kd":1.19,"kills":4548,"deaths":3817,"wins":125,"losses":264,"win":32,"head":0},{"name":"Afgasha","role":"Участник","contribution":190,"path":"/profile/76428","exp":6122242,"kd":1.26,"kills":13254,"deaths":10525,"wins":373,"losses":565,"win":40,"head":0},{"name":"Алматинец","role":"Участник","contribution":190,"path":"/profile/82503","exp":9195651,"kd":1.34,"kills":28252,"deaths":21054,"wins":820,"losses":1106,"win":43,"head":0},{"name":"Файер","role":"Участник","contribution":80,"path":"/profile/52308","exp":10497363,"kd":1.41,"kills":12776,"deaths":9084,"wins":453,"losses":692,"win":40,"head":0},{"name":"Ramzes","role":"Участник","contribution":60,"path":"/profile/24757","exp":17239969,"kd":2.55,"kills":31879,"deaths":12480,"wins":1105,"losses":852,"win":56,"head":0},{"name":"Тринит","role":"Участник","contribution":60,"path":"/profile/51210","exp":5741165,"kd":1.42,"kills":10024,"deaths":7056,"wins":226,"losses":501,"win":31,"head":0},{"name":"МилФхАнтер","role":"Участник","contribution":60,"path":"/profile/99139","exp":2494982,"kd":0.9,"kills":1776,"deaths":1967,"wins":94,"losses":158,"win":37,"head":0},{"name":"LIBE","role":"Участник","contribution":50,"path":"/profile/75244","exp":268285,"kd":0.84,"kills":349,"deaths":416,"wins":13,"losses":34,"win":28,"head":0},{"name":"Ьатарейка","role":"Участник","contribution":10,"path":"/profile/74067","exp":1195803,"kd":1.9,"kills":2144,"deaths":1130,"wins":72,"losses":68,"win":51,"head":0},{"name":"222RRR","role":"Участник","contribution":10,"path":"/profile/83536","exp":1583572,"kd":0.88,"kills":5953,"deaths":6737,"wins":16,"losses":25,"win":39,"head":0},{"name":"xoxoxoxx","role":"Участник","contribution":0,"path":"/profile/25481","exp":133278156,"kd":5.5,"kills":45825,"deaths":8330,"wins":2144,"losses":1900,"win":53,"head":0},{"name":"Dost","role":"Участник","contribution":0,"path":"/profile/79685","exp":4164442,"kd":1.07,"kills":5819,"deaths":5439,"wins":265,"losses":387,"win":41,"head":0},{"name":"geg_MOPO3","role":"Участник","contribution":0,"path":"/profile/83724","exp":163638,"kd":0.94,"kills":610,"deaths":648,"wins":19,"losses":23,"win":45,"head":0},{"name":".Ghost","role":"Участник","contribution":0,"path":"/profile/98014","exp":1667292,"kd":1.03,"kills":9043,"deaths":8788,"wins":196,"losses":349,"win":36,"head":0},{"name":"BiGShoT","role":"Участник","contribution":0,"path":"/profile/100464","exp":153951,"kd":0.54,"kills":210,"deaths":388,"wins":6,"losses":14,"win":30,"head":0},{"name":"Redmi","role":"Участник","contribution":0,"path":"/profile/101853","exp":88288,"kd":1.52,"kills":533,"deaths":351,"wins":3,"losses":8,"win":27,"head":0},{"name":"[o].[o]","role":"Участник","contribution":0,"path":"/profile/102713","exp":112564,"kd":3.02,"kills":148,"deaths":49,"wins":5,"losses":1,"win":83,"head":0},{"name":"Sixmap","role":"Участник","contribution":0,"path":"/profile/102786","exp":42032,"kd":2.44,"kills":39,"deaths":16,"wins":3,"losses":5,"win":38,"head":0}],"count":23,"rank":55,"activity":3310,"level":"C","wins":5,"losses":1,"rate":83,"founded":"26.11.2026","updated":"2026-12-05T10:25:02.765Z","weekly":[],"baseline":null,"weeklyRanking":{"rank":18,"points":1850,"updated":"2026-12-05T10:23:18.079Z"}};
+let detailed={"roster":[["Акиничи","Лидер",200,"/profile/39508"],["Mammy","Лейтенант",1380,"/profile/84442"],["Тринит","Секретарь",150,"/profile/51210"],["Satoru~","Секретарь",60,"/profile/79730"],["Шпулька","Инструктор",800,"/profile/76518"],["Ramzes","Инструктор",170,"/profile/24757"],["Afgasha","Директор",398,"/profile/76428"],["[.!.]","Дипломат",2090,"/profile/99738"],["dev1ce","Дипломат",180,"/profile/52308"],["Зажик.","Участник",2830,"/profile/103095"],["МилФхАнтер","Участник",928,"/profile/99139"],["Tuk-Tuk","Участник",320,"/profile/99724"],["~ЧуПа_ЧуПс~","Участник",260,"/profile/82503"],["LIBE","Участник",180,"/profile/75244"],[".Ghost","Участник",82,"/profile/98014"],["222RRR","Участник",50,"/profile/83536"],["Sixmap","Участник",50,"/profile/102786"],["xoxoxoxx","Участник",40,"/profile/25481"],["KoPoJlb","Участник",30,"/profile/102370"],["Ьатарейка","Участник",20,"/profile/74067"],["Redmi","Участник",20,"/profile/101853"],["[o].[o]","Участник",20,"/profile/102713"],["geg_MOPO3","Участник",12,"/profile/83724"],["Dost","Участник",10,"/profile/79685"],["BiGShoT","Участник",10,"/profile/100464"],["Inkrei","Участник",10,"/profile/102453"],["login","Участник",0,"/profile/101226"],["KUWEJO","Участник",0,"/profile/102834"],["INateHiggers","Участник",0,"/profile/103462"],["lequanty.","Участник",0,"/profile/103484"]],"count":30,"rank":21,"activity":10599,"level":"B","wins":7,"losses":1,"rate":88,"founded":"26.11.2026","updated":"2026-12-15T09:12:09.046Z","weeklyRanking":{"rank":3,"points":6932,"updated":"2026-12-15T09:12:09.046Z"},"players":[{"name":"Акиничи","role":"Лидер","contribution":200,"path":"/profile/39508","exp":11660734,"kd":2.03,"win":45,"head":0,"kills":6382,"deaths":3147,"wins":597,"losses":734},{"name":"Mammy","role":"Лейтенант","contribution":1380,"path":"/profile/84442","exp":14891110,"kd":1.16,"win":43,"head":0,"kills":26906,"deaths":23134,"wins":1071,"losses":1404},{"name":"Тринит","role":"Секретарь","contribution":150,"path":"/profile/51210","exp":6350097,"kd":1.43,"win":31,"head":0,"kills":11109,"deaths":7750,"wins":238,"losses":528},{"name":"Satoru~","role":"Секретарь","contribution":60,"path":"/profile/79730","exp":4526678,"kd":1.63,"win":35,"head":0,"kills":10929,"deaths":6695,"wins":187,"losses":343},{"name":"Шпулька","role":"Инструктор","contribution":800,"path":"/profile/76518","exp":44529121,"kd":1.33,"win":55,"head":0,"kills":80964,"deaths":61033,"wins":3017,"losses":2426},{"name":"Ramzes","role":"Инструктор","contribution":170,"path":"/profile/24757","exp":18293349,"kd":2.55,"win":57,"head":0,"kills":33991,"deaths":13305,"wins":1180,"losses":894},{"name":"Afgasha","role":"Директор","contribution":398,"path":"/profile/76428","exp":7020584,"kd":1.27,"win":40,"head":0,"kills":15602,"deaths":12324,"wins":426,"losses":632},{"name":"[.!.]","role":"Дипломат","contribution":2090,"path":"/profile/99738","exp":6963396,"kd":2.06,"win":49,"head":0,"kills":5481,"deaths":2664,"wins":334,"losses":346},{"name":"dev1ce","role":"Дипломат","contribution":180,"path":"/profile/52308","exp":11124031,"kd":1.41,"win":39,"head":0,"kills":13353,"deaths":9444,"wins":470,"losses":727},{"name":"Зажик.","role":"Участник","contribution":2830,"path":"/profile/103095","exp":783074,"kd":1.49,"win":42,"head":0,"kills":148,"deaths":99,"wins":31,"losses":43},{"name":"МилФхАнтер","role":"Участник","contribution":928,"path":"/profile/99139","exp":2728507,"kd":0.89,"win":36,"head":0,"kills":1833,"deaths":2057,"wins":102,"losses":181},{"name":"Tuk-Tuk","role":"Участник","contribution":320,"path":"/profile/99724","exp":2540066,"kd":1.18,"win":32,"head":0,"kills":5001,"deaths":4239,"wins":140,"losses":298},{"name":"~ЧуПа_ЧуПс~","role":"Участник","contribution":260,"path":"/profile/82503","exp":9559638,"kd":1.35,"win":42,"head":0,"kills":29195,"deaths":21648,"wins":842,"losses":1144},{"name":"LIBE","role":"Участник","contribution":180,"path":"/profile/75244","exp":529354,"kd":0.79,"win":29,"head":0,"kills":1070,"deaths":1354,"wins":31,"losses":76},{"name":".Ghost","role":"Участник","contribution":82,"path":"/profile/98014","exp":1924291,"kd":1.02,"win":36,"head":0,"kills":10539,"deaths":10317,"wins":226,"losses":410},{"name":"222RRR","role":"Участник","contribution":50,"path":"/profile/83536","exp":1658016,"kd":0.88,"win":39,"head":0,"kills":6161,"deaths":6971,"wins":19,"losses":30},{"name":"Sixmap","role":"Участник","contribution":50,"path":"/profile/102786","exp":101398,"kd":1.61,"win":26,"head":0,"kills":119,"deaths":74,"wins":5,"losses":14},{"name":"xoxoxoxx","role":"Участник","contribution":40,"path":"/profile/25481","exp":133376670,"kd":5.49,"win":53,"head":0,"kills":45896,"deaths":8354,"wins":2150,"losses":1900},{"name":"KoPoJlb","role":"Участник","contribution":30,"path":"/profile/102370","exp":275525,"kd":1.8,"win":43,"head":0,"kills":510,"deaths":284,"wins":20,"losses":26},{"name":"Ьатарейка","role":"Участник","contribution":20,"path":"/profile/74067","exp":1227293,"kd":1.94,"win":51,"head":0,"kills":2189,"deaths":1130,"wins":72,"losses":70},{"name":"Redmi","role":"Участник","contribution":20,"path":"/profile/101853","exp":158108,"kd":1.45,"win":23,"head":0,"kills":786,"deaths":541,"wins":5,"losses":17},{"name":"[o].[o]","role":"Участник","contribution":20,"path":"/profile/102713","exp":249586,"kd":2.51,"win":67,"head":0,"kills":362,"deaths":144,"wins":10,"losses":5},{"name":"geg_MOPO3","role":"Участник","contribution":12,"path":"/profile/83724","exp":179914,"kd":0.97,"win":49,"head":0,"kills":719,"deaths":741,"wins":23,"losses":24},{"name":"Dost","role":"Участник","contribution":10,"path":"/profile/79685","exp":4184930,"kd":1.07,"win":41,"head":0,"kills":5840,"deaths":5468,"wins":266,"losses":388},{"name":"BiGShoT","role":"Участник","contribution":10,"path":"/profile/100464","exp":167009,"kd":0.57,"win":28,"head":0,"kills":284,"deaths":501,"wins":7,"losses":18},{"name":"Inkrei","role":"Участник","contribution":10,"path":"/profile/102453","exp":645323,"kd":1.29,"win":26,"head":0,"kills":1456,"deaths":1129,"wins":41,"losses":116},{"name":"login","role":"Участник","contribution":0,"path":"/profile/101226","exp":110142,"kd":0.94,"win":31,"head":0,"kills":504,"deaths":535,"wins":5,"losses":11},{"name":"KUWEJO","role":"Участник","contribution":0,"path":"/profile/102834","exp":745742,"kd":1.3,"win":30,"head":0,"kills":291,"deaths":224,"wins":17,"losses":39},{"name":"INateHiggers","role":"Участник","contribution":0,"path":"/profile/103462","exp":70391,"kd":0.8,"win":38,"head":0,"kills":56,"deaths":70,"wins":3,"losses":5},{"name":"lequanty.","role":"Участник","contribution":0,"path":"/profile/103484","exp":21742,"kd":25,"win":50,"head":0,"kills":25,"deaths":0,"wins":1,"losses":1}],"weekly":[{"name":"Шпулька","gain":1399501},{"name":"[.!.]","gain":1176288},{"name":"Mammy","gain":1012747},{"name":"Ramzes","gain":845689},{"name":"Afgasha","gain":680996},{"name":"dev1ce","gain":544063},{"name":"Тринит","gain":491378},{"name":"~ЧуПа_ЧуПс~","gain":308698},{"name":"Tuk-Tuk","gain":287106},{"name":".Ghost","gain":226418},{"name":"LIBE","gain":209434},{"name":"[o].[o]","gain":137022},{"name":"МилФхАнтер","gain":136133},{"name":"222RRR","gain":74444},{"name":"Redmi","gain":69820},{"name":"xoxoxoxx","gain":28822},{"name":"Акиничи","gain":26509},{"name":"Dost","gain":20488},{"name":"Sixmap","gain":19304},{"name":"geg_MOPO3","gain":16276},{"name":"BiGShoT","gain":13058},{"name":"Ьатарейка","gain":0}],"baseline":"2026-12-07T05:55:28.000Z"};
 const el = (id) => document.getElementById(id);
 let rosterHistory;
 const badges = {
@@ -657,6 +612,38 @@ let nextClanRefresh = 0;
 let nextPlayersRefresh = 0;
 let refreshTimer;
 
+function renderLeadership() {
+  const host = el('leadership');
+  const order = ['Лидер','Заместитель','Командир','Лейтенант','Секретарь','Инструктор','Директор','Дипломат'];
+  const badges = {
+    'Лидер': ['gold', '<path d="m3 6 5 5 4-8 4 8 5-5-2 13H5z"/><path d="M5 22h14"/>'],
+    'Заместитель': ['rose', '<path d="m5 11 7-6 7 6M5 17l7-6 7 6"/>'],
+    'Командир': ['rose', '<path d="m5 11 7-6 7 6M5 17l7-6 7 6"/>'],
+    'Лейтенант': ['rose', '<path d="m5 11 7-6 7 6M5 17l7-6 7 6"/>'],
+    'Секретарь': ['rose', '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 4V3m6 1V3M8 9h8m-8 4h8m-8 4h5"/>'],
+    'Инструктор': ['rose', '<path d="M12 2.5 4 5.7v5.6c0 4.5 2.8 7.7 8 10.2 5.2-2.5 8-5.7 8-10.2V5.7L12 2.5Z"/>'],
+    'Директор': ['rose', '<path d="m12 3 2.7 6.5 6.3.5-5 4.6 1.5 6.4-5.5-3.5L6.5 21 8 14.6 3 10l6.3-.5L12 3Z"/>'],
+    'Дипломат': ['rose', '<path d="M5 21V4m0 1h12l-2.5 4L17 12H5"/>'],
+  };
+  const rank = (role) => { const i = order.indexOf(role); return i === -1 ? 999 : i; };
+  const leaders = roster.filter((player) => player[1] !== 'Участник').sort((a, b) => rank(a[1]) - rank(b[1]));
+  host.replaceChildren();
+  for (const [name, role] of leaders) {
+    const [color, icon] = badges[role] || badges['Заместитель'];
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    const badge = document.createElement('div');
+    badge.className = 'rolebadge ' + color;
+    badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icon + '</svg>';
+    const label = document.createElement('span');
+    label.textContent = role;
+    const nameEl = document.createElement('strong');
+    nameEl.textContent = name;
+    tile.append(badge, label, nameEl);
+    host.append(tile);
+  }
+}
+
 function redrawStatistics() {
   if (activePage === 'personal') {
     render();
@@ -704,10 +691,10 @@ el('rpo-refresh').addEventListener('click', async (event) => {
 el('search').addEventListener('input', render);
 el('sort').addEventListener('change', render);
 el('game-filter').addEventListener('change', render);
-applyWeeklyRank({"rank":18,"points":1850,"updated":"2026-12-05T10:23:18.079Z"});
+applyWeeklyRank({"rank":3,"points":6932,"updated":"2026-12-15T09:12:09.046Z"});
 
 apply(detailed, true);
-apply({"roster":[["Акиничи","Лидер",190,"/profile/39508"],["Шпулька","Командир",250,"/profile/76518"],["Engeg","Участник",1030,"/profile/98490"],["Mammy","Участник",580,"/profile/84442"],["[.!.]","Участник",280,"/profile/99738"],["Tuk-Tuk","Участник",230,"/profile/99724"],["Afgasha","Участник",190,"/profile/76428"],["Алматинец","Участник",190,"/profile/82503"],["Файер","Участник",80,"/profile/52308"],["Ramzes","Участник",60,"/profile/24757"],["Тринит","Участник",60,"/profile/51210"],["МилФхАнтер","Участник",60,"/profile/99139"],["LIBE","Участник",50,"/profile/75244"],["Ьатарейка","Участник",10,"/profile/74067"],["222RRR","Участник",10,"/profile/83536"],["xoxoxoxx","Участник",0,"/profile/25481"],["Dost","Участник",0,"/profile/79685"],["geg_MOPO3","Участник",0,"/profile/83724"],[".Ghost","Участник",0,"/profile/98014"],["BiGShoT","Участник",0,"/profile/100464"],["Redmi","Участник",0,"/profile/101853"],["[o].[o]","Участник",0,"/profile/102713"],["Sixmap","Участник",0,"/profile/102786"]],"count":23,"rank":55,"activity":3310,"level":"C","wins":5,"losses":1,"rate":83,"founded":"26.11.2026","updated":"2026-12-05T10:25:10.070Z","weeklyRanking":{"rank":18,"points":1850,"updated":"2026-12-05T10:23:18.079Z"}}, true);
+apply({"roster":[["Акиничи","Лидер",200,"/profile/39508"],["Mammy","Лейтенант",1380,"/profile/84442"],["Тринит","Секретарь",150,"/profile/51210"],["Satoru~","Секретарь",60,"/profile/79730"],["Шпулька","Инструктор",800,"/profile/76518"],["Ramzes","Инструктор",170,"/profile/24757"],["Afgasha","Директор",398,"/profile/76428"],["[.!.]","Дипломат",2090,"/profile/99738"],["dev1ce","Дипломат",180,"/profile/52308"],["Зажик.","Участник",2830,"/profile/103095"],["МилФхАнтер","Участник",928,"/profile/99139"],["Tuk-Tuk","Участник",320,"/profile/99724"],["~ЧуПа_ЧуПс~","Участник",260,"/profile/82503"],["LIBE","Участник",180,"/profile/75244"],[".Ghost","Участник",82,"/profile/98014"],["222RRR","Участник",50,"/profile/83536"],["Sixmap","Участник",50,"/profile/102786"],["xoxoxoxx","Участник",40,"/profile/25481"],["KoPoJlb","Участник",30,"/profile/102370"],["Ьатарейка","Участник",20,"/profile/74067"],["Redmi","Участник",20,"/profile/101853"],["[o].[o]","Участник",20,"/profile/102713"],["geg_MOPO3","Участник",12,"/profile/83724"],["Dost","Участник",10,"/profile/79685"],["BiGShoT","Участник",10,"/profile/100464"],["Inkrei","Участник",10,"/profile/102453"],["login","Участник",0,"/profile/101226"],["KUWEJO","Участник",0,"/profile/102834"],["INateHiggers","Участник",0,"/profile/103462"],["lequanty.","Участник",0,"/profile/103484"]],"count":30,"rank":21,"activity":10599,"level":"B","wins":7,"losses":1,"rate":88,"founded":"26.11.2026","updated":"2026-12-15T09:12:09.046Z","weeklyRanking":{"rank":3,"points":6932,"updated":"2026-12-15T09:12:09.046Z"}}, true);
 try {
   const rememberedClan = JSON.parse(localStorage.getItem('sakura-live'));
   if (rememberedClan) apply(rememberedClan, true);
