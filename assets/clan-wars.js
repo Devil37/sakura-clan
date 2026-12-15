@@ -192,9 +192,9 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
       const matches = await take(ordered(published(columns)).limit(3));
       if (!current()) return;
       const first = matches[0];
-      if (home) home.replaceChildren(matches.length
+      if (home) home.replaceChildren(...(matches.length
         ? matches.map((match) => latestCard(match))
-        : message('Матчи ещё не опубликованы.'));
+        : [message('Матчи ещё не опубликованы.')]));
       if (stats) stats.replaceChildren(first
         ? actions(matchLink(first), node('small', matchDate(first.played_on) + ' · ' + first.map_name))
         : message('Матчи ещё не опубликованы.'));
