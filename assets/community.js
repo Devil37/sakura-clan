@@ -1380,12 +1380,12 @@
       $(target).replaceChildren(message('Клиент Supabase не загрузился. Перезагрузите страницу.'));
       return;
     }
-    if (!ready && ['join', 'account', 'admin', 'club'].includes(page)) {
+    if (!ready && ['join', 'account', 'admin'].includes(page)) {
       $(target).replaceChildren(message('Проверка входа…'));
       return;
     }
-    if (page === 'club' && !staff) {
-      $(target).replaceChildren(message('Профили игроков доступны только руководству клана.'));
+    if (page === 'club' && !id && !staff) {
+      $(target).replaceChildren(message('Список игроков доступен только руководству клана.'));
       return;
     }
     try {
@@ -1426,6 +1426,7 @@
     accountStatus = {};
     applyPlayerSettings();
     $('admin-link').hidden = true;
+    $('club-link').hidden = true;
     $('account-link').textContent = 'Мой профиль';
     $('account-notifications-tab').textContent = 'Уведомления';
     if (next) {
@@ -1440,6 +1441,7 @@
       staff = !accountStatus.banned && !result.error && result.data === true;
       canModerate = staff && !moderation.error && moderation.data === true;
       $('admin-link').hidden = !staff;
+      $('club-link').hidden = !staff;
       if (!accountStatus.banned) await heartbeat();
       if (version !== authVersion) return;
       refreshBadge();
