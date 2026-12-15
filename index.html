@@ -160,7 +160,7 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .war-team-grid, .war-list, .war-match-fields, .war-editor-fields, .war-player-list { display: grid; gap: .85rem; }
 .war-team-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr)); }
 .war-team-grid > .panel { min-width: 0; align-content: start; }
-.war-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.war-list { grid-template-columns: minmax(0, 1fr); }
 .war-list h3 { margin: 0; }
 .war-match-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 .war-editor-fields { min-width: 0; border: 0; margin: 0; padding: 0; }

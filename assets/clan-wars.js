@@ -66,11 +66,7 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
 
   function matchList(matches) {
     const list = node('div', undefined, 'war-list');
-    for (const match of matches) {
-      const card = matchCard(match);
-      card.querySelector('h3').append(matchLink(match));
-      list.append(card);
-    }
+    for (const match of matches) list.append(panel(latestCard(match)));
     return list;
   }
 
