@@ -417,6 +417,7 @@ window.sakuraRosterLink = (nickname) => {
   return id ? '#personal/' + id : undefined;
 };
 window.sakuraPrepareRosterLinks = loadDetails;
+window.sakuraRefreshRpo = refresh;
 window.sakuraWeeklyBadge = (nickname) => {
   const names = roster.filter(([name]) => rosterName(name) === rosterName(nickname));
   const leader = detailed.weekly.find(({ name }) =>

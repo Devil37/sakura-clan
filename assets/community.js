@@ -1255,6 +1255,35 @@
     return panel(node('h3', 'Сводка'), grid);
   }
 
+  function adminRefresh() {
+    const holder = node('div', undefined, 'community-stack');
+    const feedback = node('p', '', 'form-notice');
+    feedback.setAttribute('role', 'status');
+    const update = button('Обновить статистику RPO', async (clicked) => {
+      clicked.disabled = true;
+      clicked.textContent = 'Обновляю…';
+      feedback.hidden = true;
+      try {
+        const ok = await window.sakuraRefreshRpo?.();
+        if (!ok) {
+          feedback.textContent = 'RPO Fire временно недоступен. Показаны сохранённые данные.';
+          feedback.hidden = false;
+        } else {
+          feedback.textContent = 'Статистика RPO обновлена.';
+          feedback.hidden = false;
+        }
+      } catch {
+        feedback.textContent = 'RPO Fire временно недоступен. Показаны сохранённые данные.';
+        feedback.hidden = false;
+      } finally {
+        clicked.disabled = false;
+        clicked.textContent = 'Обновить статистику RPO';
+      }
+    });
+    holder.append(panel(node('h3', 'Статистика RPO'), node('p', 'Запросить свежий состав и показатели клана с сайта RPO Fire.', 'community-text'), update, feedback));
+    return holder;
+  }
+
   async function openAdmin(current, section) {
     const target = $('admin-content');
     if (!staff) {
@@ -1302,7 +1331,7 @@
     }
     const awards = node('div');
     const news = node('div');
-    target.replaceChildren(adminLinks, adminOverview(current), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
+    target.replaceChildren(adminLinks, adminOverview(current), adminRefresh(), awards, news, actions(link('Модерация галереи', '#gallery', 'btn secondary')));
     await Promise.all([
       awardsPanel(current).then((panel) => { if (panel) awards.replaceChildren(panel); }).catch((error) => { if (current()) awards.replaceChildren(message(errorText(error))); }),
       adminNews(news, current).catch((error) => { if (current()) news.append(message(errorText(error))); }),
