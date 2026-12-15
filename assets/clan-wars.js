@@ -180,7 +180,7 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
     body.append(badge, teams, date);
     const mvp = mvpPlayer(match);
     if (mvp && mvp.nickname) body.append(node('small', 'MVP по фрагам: ' + mvp.nickname + ' · ' + mvp.kills + '/' + mvp.deaths, 'war-latest-mvp'));
-    card.append(body, link('Разбор матча', '#wars/' + match.id, 'btn secondary'));
+    card.append(body, link('Разбор матча', '#wars/' + match.id, 'btn'));
     return card;
   }
 
@@ -189,13 +189,14 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
     const stats = document.getElementById('war-latest');
     if (!home && !stats) return;
     try {
-      const match = await take(ordered(published(columns)).limit(1).maybeSingle());
+      const matches = await take(ordered(published(columns)).limit(3));
       if (!current()) return;
-      if (home) home.replaceChildren(match
-        ? latestCard(match)
+      const first = matches[0];
+      if (home) home.replaceChildren(matches.length
+        ? matches.map((match) => latestCard(match))
         : message('Матчи ещё не опубликованы.'));
-      if (stats) stats.replaceChildren(match
-        ? actions(matchLink(match), node('small', matchDate(match.played_on) + ' · ' + match.map_name))
+      if (stats) stats.replaceChildren(first
+        ? actions(matchLink(first), node('small', matchDate(first.played_on) + ' · ' + first.map_name))
         : message('Матчи ещё не опубликованы.'));
     } catch (error) {
       if (!current()) return;
