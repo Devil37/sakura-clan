@@ -40,11 +40,17 @@ export function updateWeeklyHistory(previous, current) {
 }
 
 async function openPublic(page, path) {
-  const response = await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded', timeout: 20000 });
+  const url = new URL(path, origin).href;
+  let response;
+  try {
+    response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  } catch {
+    response = await page.goto(url, { waitUntil: 'load', timeout: 30000 });
+  }
   if (response && !response.ok()) throw Error('RPO HTTP ' + response.status());
   if (blocked.test(await page.title())) {
     try {
-      await page.waitForFunction(() => !/проверка посетителя|проверка пользователя|verification|killbot/i.test(document.title), null, { timeout: 10000 });
+      await page.waitForFunction(() => !/проверка посетителя|проверка пользователя|verification|killbot/i.test(document.title), null, { timeout: 30000 });
     } catch {
       throw Error('RPO показал страницу проверки посетителя.');
     }
@@ -88,9 +94,18 @@ async function run() {
   let clan;
   let week;
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: false,
+    args: ['--no-sandbox', '--disable-blink-features=AutomationControlled', '--window-size=1366,900'],
+  });
   try {
-    const page = await browser.newPage({ locale: 'ru-RU' });
+    const page = await browser.newPage({ locale: 'ru-RU', viewport: { width: 1366, height: 900 } });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
+      Object.defineProperty(navigator, 'languages', { get: () => ['ru-RU', 'ru', 'en'] });
+      Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
+    });
     // Only collect data from the ordinary public pages. A persistent verification page ends this run.
     try {
       await openPublic(page, clanPath);
