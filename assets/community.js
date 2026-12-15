@@ -1357,6 +1357,12 @@
     refreshRpoStats = undefined;
     const current = () => version === viewVersion;
     if (page === 'stats' || page === 'weekly') {
+      const feature = await wars;
+      if (current() && id === 'wars') await window.sakuraPrepareRosterLinks?.();
+      if (current() && id === 'wars') await Promise.all([
+        feature?.openArchive($('war-archive-stats'), undefined, current),
+        feature?.openRankings($('war-rankings'), current),
+      ]);
       return;
     }
     if (page === 'personal' || page === 'roster') {
