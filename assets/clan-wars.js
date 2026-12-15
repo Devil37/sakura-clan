@@ -160,16 +160,18 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
   }
 
   async function refreshLatest(current = () => true) {
-    const target = document.getElementById('war-latest');
-    if (!target) return;
+    const targets = ['war-latest', 'war-latest-home'].map((id) => document.getElementById(id)).filter(Boolean);
+    if (!targets.length) return;
     try {
       const match = await take(ordered(published(summaryColumns)).limit(1).maybeSingle());
       if (!current()) return;
-      target.replaceChildren(match
-        ? actions(matchLink(match), node('small', matchDate(match.played_on) + ' · ' + match.map_name))
-        : message('Матчи ещё не опубликованы.'));
+      for (const target of targets) {
+        target.replaceChildren(match
+          ? actions(matchLink(match), node('small', matchDate(match.played_on) + ' · ' + match.map_name))
+          : message('Матчи ещё не опубликованы.'));
+      }
     } catch (error) {
-      if (current()) target.replaceChildren(message(issue(error)));
+      if (current()) for (const target of targets) target.replaceChildren(message(issue(error)));
     }
   }
 

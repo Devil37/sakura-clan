@@ -1369,6 +1369,11 @@
       if (db) await loadRosterProfiles(current).catch(() => { /* RPO rows remain available during a connection interruption. */ });
       return;
     }
+    if (page === '' || page === 'home') {
+      const feature = await wars;
+      if (current()) await feature?.refreshLatest(current).catch(() => {});
+      return;
+    }
     const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content', wars: 'war-results' }[page];
     if (!target) return;
     if (!db) {
