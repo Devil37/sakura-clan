@@ -1380,8 +1380,12 @@
       $(target).replaceChildren(message('Клиент Supabase не загрузился. Перезагрузите страницу.'));
       return;
     }
-    if (!ready && ['join', 'account', 'admin'].includes(page)) {
+    if (!ready && ['join', 'account', 'admin', 'club'].includes(page)) {
       $(target).replaceChildren(message('Проверка входа…'));
+      return;
+    }
+    if (page === 'club' && !staff) {
+      $(target).replaceChildren(message('Профили игроков доступны только руководству клана.'));
       return;
     }
     try {
