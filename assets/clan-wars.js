@@ -131,28 +131,14 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
       await screenshot(match.screenshot_path, image, current);
       return;
     }
-    let request = 0;
-    const size = 15;
-    async function load(page) {
-      const version = ++request;
-      target.replaceChildren(message('Загрузка матчей…'));
-      try {
-        const matches = await take(ordered(published(summaryColumns)).range(page * size, (page + 1) * size));
-        if (!current() || version !== request) return;
-        const shown = matches.slice(0, size);
-        target.replaceChildren(shown.length ? matchList(shown) : message('Опубликованных матчей пока нет.'));
-        if (page || matches.length > size) {
-          const previous = button('Назад', () => load(page - 1));
-          const next = button('Дальше', () => load(page + 1));
-          previous.disabled = !page;
-          next.disabled = matches.length <= size;
-          target.append(actions(previous, next));
-        }
-      } catch (error) {
-        if (current() && version === request) target.replaceChildren(message(issue(error)));
-      }
+    target.replaceChildren(message('Загрузка матчей…'));
+    try {
+      const matches = await take(ordered(published(columns)).limit(500));
+      if (!current()) return;
+      target.replaceChildren(matches.length ? matchList(matches) : message('Опубликованных матчей пока нет.'));
+    } catch (error) {
+      if (current()) target.replaceChildren(message(issue(error)));
     }
-    await load(0);
   }
 
   function mvpPlayer(match) {
@@ -182,22 +168,15 @@ export function createWars({ db, node, link, button, panel, actions, message, ta
 
   async function refreshLatest(current = () => true) {
     const home = document.getElementById('war-latest-home');
-    const stats = document.getElementById('war-latest');
-    if (!home && !stats) return;
+    if (!home) return;
     try {
       const matches = await take(ordered(published(columns)).limit(3));
       if (!current()) return;
-      const first = matches[0];
-      if (home) home.replaceChildren(...(matches.length
+      home.replaceChildren(...(matches.length
         ? matches.map((match) => latestCard(match))
         : [message('Матчи ещё не опубликованы.')]));
-      if (stats) stats.replaceChildren(first
-        ? actions(matchLink(first), node('small', matchDate(first.played_on) + ' · ' + first.map_name))
-        : message('Матчи ещё не опубликованы.'));
     } catch (error) {
-      if (!current()) return;
-      if (home) home.replaceChildren(message(issue(error)));
-      if (stats) stats.replaceChildren(message(issue(error)));
+      if (current()) home.replaceChildren(message(issue(error)));
     }
   }
 
