@@ -239,7 +239,7 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
   </div>
   <nav id="nav" aria-label="Разделы сайта">
     <a href="#home">Главная</a><a href="#stats">Статистика клана</a>
-    <a href="#personal" class="desktop-nav">Состав и статистика</a><a id="club-link" href="#club" hidden>Профили игроков</a>
+    <a href="#personal" class="desktop-nav">Состав и статистика</a><a href="#club">Профили игроков</a>
     <a href="#leadership">Руководство</a><a href="#gallery">Галерея</a><a href="#join">Вступить</a>
     <a id="account-link" class="desktop-nav" href="#account">Мой профиль</a><a id="admin-link" href="#admin" hidden>Управление</a>
   </nav>
@@ -520,7 +520,7 @@ function render() {
     if (siteProfile || player.id) {
       const profile = document.createElement('a');
       profile.className = 'player-link';
-      profile.href = player.id ? '#personal/' + player.id : '#club/' + siteProfile.id;
+      profile.href = siteProfile ? '#club/' + siteProfile.id : '#personal/' + player.id;
       profile.setAttribute('aria-label', 'Профиль игрока ' + player.name);
       if (siteProfile?.avatar) {
         const avatar = document.createElement('img');
