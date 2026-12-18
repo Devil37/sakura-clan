@@ -9,7 +9,7 @@
     [
       "Mammy",
       "Лейтенант",
-      1410,
+      1420,
       "/profile/84442"
     ],
     [
@@ -27,13 +27,13 @@
     [
       "Шпулька",
       "Инструктор",
-      820,
+      830,
       "/profile/76518"
     ],
     [
       "Ramzes",
       "Инструктор",
-      180,
+      190,
       "/profile/24757"
     ],
     [
@@ -45,43 +45,43 @@
     [
       "[.!.]",
       "Дипломат",
-      3230,
+      4690,
       "/profile/99738"
     ],
     [
       "dev1ce",
       "Дипломат",
-      210,
+      220,
       "/profile/52308"
     ],
     [
       "Зажик.",
       "Участник",
-      2840,
+      2920,
       "/profile/103095"
     ],
     [
       "МилФхАнтер",
       "Участник",
-      948,
+      958,
       "/profile/99139"
     ],
     [
       "LIBE",
       "Участник",
-      880,
+      890,
       "/profile/75244"
     ],
     [
       "Tuk-Tuk",
       "Участник",
-      360,
+      400,
       "/profile/99724"
     ],
     [
       "~ЧуПа_ЧуПс~",
       "Участник",
-      289,
+      299,
       "/profile/82503"
     ],
     [
@@ -93,7 +93,7 @@
     [
       "222RRR",
       "Участник",
-      50,
+      56,
       "/profile/83536"
     ],
     [
@@ -103,21 +103,15 @@
       "/profile/102786"
     ],
     [
-      "xoxoxoxx",
-      "Участник",
-      40,
-      "/profile/25481"
-    ],
-    [
       "login",
       "Участник",
-      30,
+      43,
       "/profile/101226"
     ],
     [
       "Parfentev1",
       "Участник",
-      30,
+      40,
       "/profile/101784"
     ],
     [
@@ -145,6 +139,12 @@
       "/profile/102713"
     ],
     [
+      "INateHiggers",
+      "Участник",
+      20,
+      "/profile/103462"
+    ],
+    [
       "geg_MOPO3",
       "Участник",
       12,
@@ -163,10 +163,16 @@
       "/profile/100464"
     ],
     [
-      "INateHiggers",
+      "Edvardo",
       "Участник",
       10,
-      "/profile/103462"
+      "/profile/103513"
+    ],
+    [
+      "Ebalocrosher",
+      "Участник",
+      0,
+      "/profile/78291"
     ],
     [
       "KUWEJO",
@@ -175,16 +181,16 @@
       "/profile/102834"
     ],
     [
+      "Maloyka228",
+      "Участник",
+      0,
+      "/profile/103297"
+    ],
+    [
       "lequanty.",
       "Участник",
       0,
       "/profile/103484"
-    ],
-    [
-      "Edvardo",
-      "Участник",
-      0,
-      "/profile/103513"
     ],
     [
       "Obardefer_",
@@ -193,19 +199,19 @@
       "/profile/103805"
     ]
   ],
-  "count": 32,
+  "count": 33,
   "rank": 20,
-  "activity": 12793,
+  "activity": 14511,
   "level": "B",
   "wins": 7,
   "losses": 1,
   "rate": 88,
   "founded": "26.11.2026",
-  "updated": "2026-12-17T14:08:31.366Z",
+  "updated": "2026-12-18T20:26:08.414Z",
   "weeklyRanking": {
-    "rank": 2,
-    "points": 8214,
-    "updated": "2026-12-17T14:08:31.366Z"
+    "rank": 1,
+    "points": 9642,
+    "updated": "2026-12-18T20:26:08.414Z"
   },
   "players": [
     {
@@ -225,30 +231,30 @@
     {
       "name": "Mammy",
       "role": "Лейтенант",
-      "contribution": 1410,
+      "contribution": 1420,
       "path": "/profile/84442",
-      "exp": 15164880,
+      "exp": 15406525,
       "kd": 1.16,
       "win": 43,
       "head": 0,
-      "kills": 27429,
-      "deaths": 23628,
-      "wins": 1081,
-      "losses": 1426
+      "kills": 27701,
+      "deaths": 23889,
+      "wins": 1085,
+      "losses": 1443
     },
     {
       "name": "Тринит",
       "role": "Секретарь",
       "contribution": 180,
       "path": "/profile/51210",
-      "exp": 6434962,
+      "exp": 6450301,
       "kd": 1.44,
       "win": 31,
       "head": 0,
-      "kills": 11425,
-      "deaths": 7937,
-      "wins": 240,
-      "losses": 539
+      "kills": 11456,
+      "deaths": 7953,
+      "wins": 241,
+      "losses": 541
     },
     {
       "name": "Satoru~",
@@ -267,30 +273,30 @@
     {
       "name": "Шпулька",
       "role": "Инструктор",
-      "contribution": 820,
+      "contribution": 830,
       "path": "/profile/76518",
-      "exp": 44801182,
+      "exp": 45074425,
       "kd": 1.33,
       "win": 55,
       "head": 0,
-      "kills": 81346,
-      "deaths": 61356,
-      "wins": 3028,
-      "losses": 2436
+      "kills": 81844,
+      "deaths": 61672,
+      "wins": 3042,
+      "losses": 2442
     },
     {
       "name": "Ramzes",
       "role": "Инструктор",
-      "contribution": 180,
+      "contribution": 190,
       "path": "/profile/24757",
-      "exp": 18523629,
+      "exp": 18662436,
       "kd": 2.55,
       "win": 57,
       "head": 0,
-      "kills": 34493,
-      "deaths": 13544,
-      "wins": 1194,
-      "losses": 909
+      "kills": 34730,
+      "deaths": 13637,
+      "wins": 1204,
+      "losses": 913
     },
     {
       "name": "Afgasha",
@@ -309,128 +315,128 @@
     {
       "name": "[.!.]",
       "role": "Дипломат",
-      "contribution": 3230,
+      "contribution": 4690,
       "path": "/profile/99738",
-      "exp": 7128220,
-      "kd": 2.05,
-      "win": 49,
+      "exp": 7598726,
+      "kd": 2.02,
+      "win": 50,
       "head": 0,
-      "kills": 5563,
-      "deaths": 2719,
-      "wins": 339,
-      "losses": 352
+      "kills": 5862,
+      "deaths": 2904,
+      "wins": 354,
+      "losses": 361
     },
     {
       "name": "dev1ce",
       "role": "Дипломат",
-      "contribution": 210,
+      "contribution": 220,
       "path": "/profile/52308",
-      "exp": 11423696,
-      "kd": 1.41,
-      "win": 39,
+      "exp": 11699183,
+      "kd": 1.42,
+      "win": 40,
       "head": 0,
-      "kills": 13552,
-      "deaths": 9578,
-      "wins": 480,
-      "losses": 742
+      "kills": 13852,
+      "deaths": 9758,
+      "wins": 494,
+      "losses": 749
     },
     {
       "name": "Зажик.",
       "role": "Участник",
-      "contribution": 2840,
+      "contribution": 2920,
       "path": "/profile/103095",
-      "exp": 827707,
+      "exp": 1152965,
       "kd": 1.49,
-      "win": 42,
+      "win": 41,
       "head": 0,
-      "kills": 148,
-      "deaths": 99,
-      "wins": 33,
-      "losses": 45
+      "kills": 265,
+      "deaths": 178,
+      "wins": 42,
+      "losses": 61
     },
     {
       "name": "МилФхАнтер",
       "role": "Участник",
-      "contribution": 948,
+      "contribution": 958,
       "path": "/profile/99139",
-      "exp": 2829004,
+      "exp": 2953826,
       "kd": 0.88,
-      "win": 36,
+      "win": 37,
       "head": 0,
-      "kills": 1862,
-      "deaths": 2106,
-      "wins": 105,
-      "losses": 186
+      "kills": 1902,
+      "deaths": 2156,
+      "wins": 110,
+      "losses": 189
     },
     {
       "name": "LIBE",
       "role": "Участник",
-      "contribution": 880,
+      "contribution": 890,
       "path": "/profile/75244",
-      "exp": 611767,
-      "kd": 0.75,
-      "win": 29,
+      "exp": 708618,
+      "kd": 0.76,
+      "win": 30,
       "head": 0,
-      "kills": 1262,
-      "deaths": 1684,
-      "wins": 35,
-      "losses": 84
+      "kills": 1446,
+      "deaths": 1909,
+      "wins": 40,
+      "losses": 93
     },
     {
       "name": "Tuk-Tuk",
       "role": "Участник",
-      "contribution": 360,
+      "contribution": 400,
       "path": "/profile/99724",
-      "exp": 2723468,
-      "kd": 1.18,
+      "exp": 2824643,
+      "kd": 1.17,
       "win": 33,
       "head": 0,
-      "kills": 5250,
-      "deaths": 4461,
-      "wins": 151,
-      "losses": 310
+      "kills": 5349,
+      "deaths": 4567,
+      "wins": 154,
+      "losses": 317
     },
     {
       "name": "~ЧуПа_ЧуПс~",
       "role": "Участник",
-      "contribution": 289,
+      "contribution": 299,
       "path": "/profile/82503",
-      "exp": 9616461,
+      "exp": 9784092,
       "kd": 1.35,
       "win": 42,
       "head": 0,
-      "kills": 29341,
-      "deaths": 21755,
-      "wins": 847,
-      "losses": 1150
+      "kills": 29714,
+      "deaths": 22016,
+      "wins": 859,
+      "losses": 1169
     },
     {
       "name": ".Ghost",
       "role": "Участник",
       "contribution": 102,
       "path": "/profile/98014",
-      "exp": 2232848,
+      "exp": 2235758,
       "kd": 1.03,
       "win": 36,
       "head": 0,
-      "kills": 11861,
-      "deaths": 11514,
-      "wins": 254,
-      "losses": 459
+      "kills": 11887,
+      "deaths": 11547,
+      "wins": 255,
+      "losses": 463
     },
     {
       "name": "222RRR",
       "role": "Участник",
-      "contribution": 50,
+      "contribution": 56,
       "path": "/profile/83536",
-      "exp": 1658016,
+      "exp": 1658567,
       "kd": 0.88,
-      "win": 39,
+      "win": 38,
       "head": 0,
-      "kills": 6161,
-      "deaths": 6971,
+      "kills": 6226,
+      "deaths": 7073,
       "wins": 19,
-      "losses": 30
+      "losses": 31
     },
     {
       "name": "Sixmap",
@@ -447,46 +453,32 @@
       "losses": 14
     },
     {
-      "name": "xoxoxoxx",
-      "role": "Участник",
-      "contribution": 40,
-      "path": "/profile/25481",
-      "exp": 133376670,
-      "kd": 5.49,
-      "win": 53,
-      "head": 0,
-      "kills": 45896,
-      "deaths": 8354,
-      "wins": 2150,
-      "losses": 1900
-    },
-    {
       "name": "login",
       "role": "Участник",
-      "contribution": 30,
+      "contribution": 43,
       "path": "/profile/101226",
-      "exp": 162379,
-      "kd": 0.92,
-      "win": 30,
+      "exp": 188117,
+      "kd": 1.04,
+      "win": 32,
       "head": 0,
-      "kills": 802,
-      "deaths": 868,
-      "wins": 7,
-      "losses": 16
+      "kills": 929,
+      "deaths": 894,
+      "wins": 8,
+      "losses": 17
     },
     {
       "name": "Parfentev1",
       "role": "Участник",
-      "contribution": 30,
+      "contribution": 40,
       "path": "/profile/101784",
-      "exp": 58927962,
-      "kd": 14.43,
+      "exp": 61543844,
+      "kd": 14.8,
       "win": 50,
       "head": 0,
-      "kills": 24567,
-      "deaths": 1702,
-      "wins": 880,
-      "losses": 892
+      "kills": 26027,
+      "deaths": 1758,
+      "wins": 904,
+      "losses": 903
     },
     {
       "name": "Redmi",
@@ -545,6 +537,20 @@
       "losses": 5
     },
     {
+      "name": "INateHiggers",
+      "role": "Участник",
+      "contribution": 20,
+      "path": "/profile/103462",
+      "exp": 136054,
+      "kd": 1.05,
+      "win": 40,
+      "head": 0,
+      "kills": 129,
+      "deaths": 123,
+      "wins": 6,
+      "losses": 9
+    },
+    {
       "name": "geg_MOPO3",
       "role": "Участник",
       "contribution": 12,
@@ -587,18 +593,32 @@
       "losses": 18
     },
     {
-      "name": "INateHiggers",
+      "name": "Edvardo",
       "role": "Участник",
       "contribution": 10,
-      "path": "/profile/103462",
-      "exp": 109638,
-      "kd": 0.92,
-      "win": 50,
+      "path": "/profile/103513",
+      "exp": 254194,
+      "kd": 1.22,
+      "win": 20,
       "head": 0,
-      "kills": 113,
-      "deaths": 123,
-      "wins": 6,
-      "losses": 6
+      "kills": 602,
+      "deaths": 493,
+      "wins": 11,
+      "losses": 45
+    },
+    {
+      "name": "Ebalocrosher",
+      "role": "Участник",
+      "contribution": 0,
+      "path": "/profile/78291",
+      "exp": 104065,
+      "kd": 0.88,
+      "win": 29,
+      "head": 0,
+      "kills": 399,
+      "deaths": 453,
+      "wins": 10,
+      "losses": 24
     },
     {
       "name": "KUWEJO",
@@ -615,6 +635,20 @@
       "losses": 39
     },
     {
+      "name": "Maloyka228",
+      "role": "Участник",
+      "contribution": 0,
+      "path": "/profile/103297",
+      "exp": 140168,
+      "kd": 0.92,
+      "win": 47,
+      "head": 0,
+      "kills": 172,
+      "deaths": 186,
+      "wins": 8,
+      "losses": 9
+    },
+    {
       "name": "lequanty.",
       "role": "Участник",
       "contribution": 0,
@@ -629,94 +663,80 @@
       "losses": 1
     },
     {
-      "name": "Edvardo",
-      "role": "Участник",
-      "contribution": 0,
-      "path": "/profile/103513",
-      "exp": 191283,
-      "kd": 0.98,
-      "win": 22,
-      "head": 0,
-      "kills": 464,
-      "deaths": 472,
-      "wins": 10,
-      "losses": 36
-    },
-    {
       "name": "Obardefer_",
       "role": "Участник",
       "contribution": 0,
       "path": "/profile/103805",
-      "exp": 15490,
-      "kd": 0.87,
+      "exp": 39093,
+      "kd": 0.92,
       "win": 0,
       "head": 0,
-      "kills": 143,
-      "deaths": 164,
+      "kills": 182,
+      "deaths": 197,
       "wins": 0,
-      "losses": 6
+      "losses": 9
     }
   ],
   "weekly": [
     {
       "name": "[.!.]",
-      "gain": 1278398
+      "gain": 1434209
     },
     {
       "name": "Шпулька",
-      "gain": 1210482
+      "gain": 1096728
     },
     {
       "name": "Mammy",
-      "gain": 985133
-    },
-    {
-      "name": "Ramzes",
-      "gain": 756105
+      "gain": 1052391
     },
     {
       "name": "dev1ce",
-      "gain": 720678
+      "gain": 915592
     },
     {
-      "name": "Afgasha",
-      "gain": 534448
+      "name": "Ramzes",
+      "gain": 718074
     },
     {
-      "name": ".Ghost",
-      "gain": 508888
-    },
-    {
-      "name": "Тринит",
-      "gain": 462052
+      "name": "Зажик.",
+      "gain": 603221
     },
     {
       "name": "Tuk-Tuk",
-      "gain": 385228
+      "gain": 409252
+    },
+    {
+      "name": ".Ghost",
+      "gain": 386814
     },
     {
       "name": "~ЧуПа_ЧуПс~",
-      "gain": 311472
-    },
-    {
-      "name": "Satoru~",
-      "gain": 306163
+      "gain": 333132
     },
     {
       "name": "МилФхАнтер",
-      "gain": 218320
+      "gain": 316037
+    },
+    {
+      "name": "Тринит",
+      "gain": 301765
     },
     {
       "name": "LIBE",
-      "gain": 195438
+      "gain": 245609
+    },
+    {
+      "name": "Afgasha",
+      "gain": 203995
+    },
+    {
+      "name": "Satoru~",
+      "gain": 155926
     },
     {
       "name": "Redmi",
       "gain": 66950
-    },
-    {
-      "name": "222RRR",
-      "gain": 59722
     },
     {
       "name": "[o].[o]",
@@ -739,8 +759,12 @@
       "gain": 13058
     },
     {
-      "name": "xoxoxoxx",
-      "gain": 4567
+      "name": "222RRR",
+      "gain": 3959
+    },
+    {
+      "name": "KoPoJlb",
+      "gain": 1581
     },
     {
       "name": "Sixmap",
@@ -751,5 +775,5 @@
       "gain": 0
     }
   ],
-  "baseline": "2026-12-09T16:05:57.625Z"
+  "baseline": "2026-12-11T17:23:23.019Z"
 }
