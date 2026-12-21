@@ -182,6 +182,40 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .war-table table { margin: 0; min-width: 0; }
 .war-table :is(td, th) { padding: .5rem .55rem; white-space: nowrap; }
 .war-ranking-panel { margin-top: 1.5rem; }
+@media (max-width: 700px) {
+  #stats .war-ranking-panel, #war-results .war-team-grid > .panel { padding: 8px; min-width: 0; }
+  #stats .war-ranking-panel > h3 { margin: 4px 3px 11px; font-size: clamp(15px, 4.4vw, 18px); line-height: 1.2; }
+  #war-rankings, #war-results .war-table { min-width: 0; }
+  :is(#war-rankings, #war-results) .war-table { border-radius: 10px; border-color: #70324f; }
+  :is(#war-rankings, #war-results) .war-table table {
+    width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums;
+    font-size: clamp(12px, 3.5vw, 14px); line-height: 1.25;
+  }
+  :is(#war-rankings, #war-results) .war-table :is(th,td) {
+    padding: 7px 1px; text-align: center; white-space: normal; overflow-wrap: anywhere;
+  }
+  :is(#war-rankings, #war-results) .war-table :is(th,td):first-child {
+    text-align: left; padding-left: 6px; width: 36%;
+  }
+  #war-results .war-table th:first-child { width: 40%; }
+  :is(#war-rankings, #war-results) .war-table .player-link { white-space: normal; overflow-wrap: anywhere; }
+  :is(#war-rankings, #war-results) .war-table th {
+    background: #33172a; color: #ffd4e5; text-transform: none; font-size: 11px; letter-spacing: normal;
+  }
+  :is(#war-rankings, #war-results) .war-table th:last-child { width: 16%; }
+  :is(#war-rankings, #war-results) .war-table th:not(:first-child):not(:last-child) { font-size: 0; }
+  :is(#war-rankings, #war-results) .war-table th:not(:first-child):not(:last-child)::after {
+    font-size: 11px; content: var(--metric);
+  }
+  #war-rankings th:nth-child(2) { --metric: "КВ"; }
+  .war-table th:nth-last-child(4) { --metric: "Уб."; }
+  .war-table th:nth-last-child(3) { --metric: "См."; }
+  .war-table th:nth-last-child(2) { --metric: "Ас."; }
+  .war-table tbody tr:nth-child(even) { background: #ffffff05; }
+  .war-table tbody tr:last-child td { border-bottom: 0; }
+  .war-table td:last-child { font-weight: 700; color: #ff99c3; }
+}
+
 @media (max-width: 580px) {
   .war-player-fields { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .war-player-fields > label:first-child { grid-column: 1 / -1; }
@@ -249,7 +283,7 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
   <a data-stats-tab="weekly" href="#stats/weekly">Прирост опыта</a>
   <a data-stats-tab="wars" href="#stats/wars">Результаты КВ</a>
 </nav>
-<div data-stats-view="overview"><div class="stats"><a class="tile" href="#personal"><strong id="clan-member-count">23</strong><span>Состав и статистика ↗</span></a><div class="tile"><strong id="weekly-clan-rank">—</strong><span><a href="https://rpogaming.ru/public/ranking/clans" target="_blank" rel="noopener noreferrer">Рейтинг за неделю ↗</a></span></div><div class="tile"><strong id="weekly-clan-points">—</strong><span>Активность за неделю · очки</span></div><div class="tile"><strong id="clan-level">C</strong><span>Уровень</span></div></div><div class="panel" style="margin-top:12px"><small id="clan-founded"></small></div></div><div data-stats-view="wars" hidden><div class="panel"><h3>Клановые войны</h3><div class="wargrid"><div class="tile"><span>Сыграно КВ</span><strong data-war="total">6</strong></div><div class="tile"><span>Победы</span><strong data-war="wins">5</strong></div><div class="tile"><span>Поражения</span><strong data-war="losses">1</strong></div><div class="tile"><span>Винрейт</span><strong data-war="rate">83,3%</strong></div></div></div><div id="war-archive-stats" aria-live="polite"></div><div class="panel stats-subpanel"><h3>Рейтинг КВ за последние 7 дней</h3><div id="war-rankings" aria-live="polite"></div></div></div><div data-stats-view="weekly" hidden><h3>Прирост опыта за неделю</h3><p id="weeknote">Накопление истории: рейтинг прироста EXP появится после семи дней сбора.</p><div class="stats" id="podium"></div></div></section><section data-page="leadership"><h2>Руководство</h2><div class="stats" id="leadership"></div></section><section data-page="personal" id="personal">
+<div data-stats-view="overview"><div class="stats"><a class="tile" href="#personal"><strong id="clan-member-count">23</strong><span>Состав и статистика ↗</span></a><div class="tile"><strong id="weekly-clan-rank">—</strong><span><a href="https://rpogaming.ru/public/ranking/clans" target="_blank" rel="noopener noreferrer">Рейтинг за неделю ↗</a></span></div><div class="tile"><strong id="weekly-clan-points">—</strong><span>Активность за неделю · очки</span></div><div class="tile"><strong id="clan-level">C</strong><span>Уровень</span></div></div><div class="panel" style="margin-top:12px"><small id="clan-founded"></small></div></div><div data-stats-view="wars" hidden><div class="panel"><h3>Клановые войны</h3><div class="wargrid"><div class="tile"><span>Сыграно КВ</span><strong data-war="total">6</strong></div><div class="tile"><span>Победы</span><strong data-war="wins">5</strong></div><div class="tile"><span>Поражения</span><strong data-war="losses">1</strong></div><div class="tile"><span>Винрейт</span><strong data-war="rate">83,3%</strong></div></div></div><div id="war-archive-stats" aria-live="polite"></div><div class="panel stats-subpanel war-ranking-panel"><h3>Рейтинг КВ за последние 7 дней</h3><div id="war-rankings" aria-live="polite"></div></div></div><div data-stats-view="weekly" hidden><h3>Прирост опыта за неделю</h3><p id="weeknote">Накопление истории: рейтинг прироста EXP появится после семи дней сбора.</p><div class="stats" id="podium"></div></div></section><section data-page="leadership"><h2>Руководство</h2><div class="stats" id="leadership"></div></section><section data-page="personal" id="personal">
   <h2>Состав клана и статистика игроков</h2>
   <div id="roster-detail" hidden></div>
   <div class="filters">
