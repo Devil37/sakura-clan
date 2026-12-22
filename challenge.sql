@@ -22,6 +22,14 @@ alter table sakura_challenge.scores enable row level security;
 alter table sakura_challenge.votes enable row level security;
 alter table sakura_challenge.results enable row level security;
 
+create table if not exists sakura_challenge.owner_account (
+  singleton boolean primary key default true check (singleton),
+  user_id uuid not null
+);
+alter table sakura_challenge.owner_account enable row level security;
+revoke all on sakura_challenge.owner_account from public, anon, authenticated;
+-- Provision the single verified account UUID privately. No owner means no management.
+
 create or replace function public.sakura_challenge_month(
   month_key text default null, action text default 'read', target uuid default null,
   score integer default null, confirmed boolean default null
@@ -46,7 +54,8 @@ begin
   end if;
   if m > today_month then raise exception 'invalid_month'; end if;
   if actor is not null then
-    admin_ok := coalesce(public.is_staff() and public.sakura_can_write('regular'),false);
+    admin_ok := coalesce(exists(select 1 from sakura_challenge.owner_account where user_id=actor)
+      and public.sakura_can_write('regular'),false);
   end if;
   if action <> 'read' then
     if actor is null or not coalesce(public.sakura_can_write('regular'),false)

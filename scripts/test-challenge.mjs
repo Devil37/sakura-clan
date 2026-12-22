@@ -6,11 +6,12 @@ const id=i=>'00000000-0000-4000-8000-00000000000'+i;
 await pg.exec(`create role anon; create role authenticated; create schema auth;
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
 create table profiles(id uuid primary key,nickname text);
-create function is_staff() returns boolean language sql as $$select auth.uid()='${id(1)}'$$;
+create function is_staff() returns boolean language sql as $$select auth.uid() in ('${id(1)}','${id(2)}')$$;
 create function sakura_can_write(text) returns boolean language sql as $$select true$$;
 ${[1,2,3,4,5].map(i=>"insert into profiles values('"+id(i)+"','Игрок "+i+"');").join('')}`);
 const migration=readFileSync('challenge.sql','utf8');
 await pg.exec(migration);
+await pg.exec(`insert into sakura_challenge.owner_account(user_id) values ('${id(1)}')`);
 await pg.exec(migration);
 async function call(actor,month=null,action='read',player=null,points=null,active=true){
   await pg.exec("reset role; set test.actor='"+(actor?id(actor):'')+"';set role "+(actor?'authenticated':'anon'));
@@ -20,6 +21,11 @@ async function call(actor,month=null,action='read',player=null,points=null,activ
 const {previous:m,current}=await call(0);
 await assert.rejects(pg.query('select * from sakura_challenge.scores'),/permission denied/);
 await assert.rejects(call(0,m,'save',1,80),/forbidden/);
+assert.equal((await call(1,m)).admin,true);
+assert.equal((await call(2,m)).admin,false);
+assert.equal((await call(2,m)).choices,null);
+await assert.rejects(pg.query('select * from sakura_challenge.owner_account'),/permission denied/);
+await assert.rejects(call(2,m,'save',2,90),/forbidden/);
 await assert.rejects(call(2,m,'finish'),/forbidden/);
 await assert.rejects(call(1,current,'finish'),/too_early/);
 await assert.rejects(call(1,m,'finish'),/too_few/);
