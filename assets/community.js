@@ -1387,18 +1387,21 @@
       if (current()) await feature?.refreshLatest(current).catch(() => {});
       return;
     }
-    const target = { join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content', wars: 'war-results' }[page];
+    const target = { challenge: 'challenge-content', join: 'join-content', club: 'profile-results', gallery: 'gallery-results', account: 'account-content', admin: 'admin-content', wars: 'war-results' }[page];
     if (!target) return;
     if (!db) {
       $(target).replaceChildren(message('Клиент Supabase не загрузился. Перезагрузите страницу.'));
       return;
     }
-    if (!ready && ['join', 'account', 'admin'].includes(page)) {
+    if (!ready && ['join', 'account', 'admin', 'challenge'].includes(page)) {
       $(target).replaceChildren(message('Проверка входа…'));
       return;
     }
     try {
-      if (page === 'join') await openJoin(current);
+      if (page === 'challenge') {
+        const { openChallenge } = await import('./challenge.js');
+        await openChallenge($(target), db, user, current, id);
+      } else if (page === 'join') await openJoin(current);
       else if (page === 'club') await openProfiles(current, id);
       else if (page === 'gallery') await openGallery(current);
       else if (page === 'account') {

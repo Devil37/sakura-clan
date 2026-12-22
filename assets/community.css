@@ -57,3 +57,15 @@
 }
 
 .rpo-profile-stats { margin: 1rem 0; }
+
+#challenge { overflow-wrap:anywhere; }
+#challenge-content { margin-top:1.5rem; }
+#challenge summary { cursor:pointer; color:#ff91bb; }
+#challenge select { max-width:100%; }
+.sc-panel,.sc-list { padding:1rem; background:linear-gradient(135deg,#301d2b,#191520); border:1px solid #593247; border-radius:16px; }
+.sc-panel h3 { margin:.4rem 0; }
+.sc-panel small,.sc-panel strong { color:#ff91bb; }
+.sc-panel strong:not(:empty) { display:block; margin-top:1rem; font-size:1.25rem; }
+.sc-line { display:flex; flex-wrap:wrap; gap:.4rem 1rem; justify-content:space-between; padding:.75rem 0; }
+.sc-line + .sc-line { border-top:1px solid #593247; }
+.sc-line span { color:#ffc0d9; font-variant-numeric:tabular-nums; }

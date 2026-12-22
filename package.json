@@ -3,7 +3,8 @@
   "version": "10.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node scripts/preview.js" },
+  "scripts": { "start": "node scripts/preview.js", "test:challenge": "node scripts/test-challenge.mjs" },
+  "devDependencies": { "@electric-sql/pglite": "0.6.4" },
   "dependencies": { "cheerio": "1.0.0" },
   "engines": { "node": "22.x" }
 }

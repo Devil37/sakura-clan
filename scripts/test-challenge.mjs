@@ -1,0 +1,44 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const pg = new PGlite();
+const id=i=>'00000000-0000-4000-8000-00000000000'+i;
+await pg.exec(`create role anon; create role authenticated; create schema auth;
+create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+create table profiles(id uuid primary key,nickname text);
+create function is_staff() returns boolean language sql as $$select auth.uid()='${id(1)}'$$;
+create function sakura_can_write(text) returns boolean language sql as $$select true$$;
+${[1,2,3,4,5].map(i=>"insert into profiles values('"+id(i)+"','Игрок "+i+"');").join('')}`);
+const migration=readFileSync('challenge.sql','utf8');
+await pg.exec(migration);
+await pg.exec(migration);
+async function call(actor,month=null,action='read',player=null,points=null,active=true){
+  await pg.exec("reset role; set test.actor='"+(actor?id(actor):'')+"';set role "+(actor?'authenticated':'anon'));
+  return (await pg.query('select public.sakura_challenge_month($1,$2,$3,$4,$5) as result',
+    [month,action,player?id(player):null,points,active])).rows[0].result;
+}
+const {previous:m,current}=await call(0);
+await assert.rejects(pg.query('select * from sakura_challenge.scores'),/permission denied/);
+await assert.rejects(call(0,m,'save',1,80),/forbidden/);
+await assert.rejects(call(2,m,'finish'),/forbidden/);
+await assert.rejects(call(1,current,'finish'),/too_early/);
+await assert.rejects(call(1,m,'finish'),/too_few/);
+for(const i of [1,2,3,4,5]) await call(1,m,'save',i,[0,98,70,50,49,200][i],i!==5);
+assert.equal((await call(0,m)).choices,null);
+await assert.rejects(call(5,m,'vote',2),/invalid_vote/);
+await assert.rejects(call(2,m,'vote',2),/invalid_vote/);
+await assert.rejects(call(2,m,'vote',4),/invalid_vote/);
+await call(2,m,'vote',1);
+await assert.rejects(call(1,m,'finish'),/no_votes/);
+await call(3,m,'vote',1);
+await call(3,m,'vote',2);
+const result=await call(1,m,'finish');
+assert.deepEqual(result.prizes,[1,2,3].map(id));
+assert.equal(result.board[0].votes,1);
+assert.deepEqual(await call(1,m,'finish'),result);
+await assert.rejects(call(2,m,'vote',3),/closed/);
+await assert.rejects(call(1,m,'save',3,200),/closed/);
+assert.deepEqual((await call(0)).history,[m]);
+assert.deepEqual((await call(0)).board,[]);
+console.log('Challenge SQL checks passed');
+await pg.close();
