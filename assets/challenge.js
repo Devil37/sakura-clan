@@ -66,11 +66,14 @@ export async function openChallenge(root,db,user,current,month) {
       });
     }
     const eligible=d.board.filter(row=>row.points>=50);
+    if(month==='2026-12' && !d.finished) {
+      add(root,'p','Первый расчёт по вкладу RPO на 23 декабря, 00:54 МСК. Для участников из первого снимка учтён прирост с 4 декабря. За 1–3 декабря данных нет. Для новичков учтён вклад с момента вступления. Перед итогами нужно сверить полные суммы.');
+    }
     add(root,'h3','Допущено игроков · '+eligible.length);
     if(!d.board.length) add(root,'p','За этот месяц очки ещё не внесены.');
     else {
       const latest=d.board.map(row=>row.updated).sort().at(-1);
-      add(root,'small','Ручной ввод администратора · обновлено '+date(latest)+' МСК');
+      add(root,'small','Данные обновлены '+date(latest)+' МСК');
       const list=add(root,'div',null,'sc-list');
       d.board.forEach((row,i)=>{
         const line=add(list,'div',null,'sc-line');
