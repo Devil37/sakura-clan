@@ -18,10 +18,94 @@ function button(parent, label, handler) {
   return btn;
 }
 
+const awards = [
+  ['Активист месяца','Больше всех очков активности за месяц','M13 2 4 14h7l-1 8 10-13h-8z'],
+  ['Командный игрок','Больше всего голосов за помощь среди оставшихся','M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q6 3 0 6m2 4q3 1 3 5'],
+  ['Счастливчик','Случайный выбор среди оставшихся участников с допуском','M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9M19 2v6m-3-3h6M20 17v4m-2-2h4']
+];
+const fmt = n => n.toLocaleString('ru-RU');
+function banner(d,current) {
+  const label=document.getElementById('sc-clock-label');
+  const clock=document.getElementById('sc-clock');
+  document.getElementById('sc-month').textContent=monthName(d.month);
+  label.textContent=d.finished?'Итоги · МСК':d.month===d.current?'До конца месяца · МСК':'Месяц завершён';
+  if(d.finished || d.month!==d.current) {
+    clock.textContent=d.finished?date(d.finished):'Ожидаем итоги';
+    return;
+  }
+  const [y,m]=d.month.split('-').map(Number);
+  const end=Date.UTC(y,m,1,-3);
+  const tick=()=>{
+    if(!current() || !clock.isConnected || clock.dataset.period!==d.month) return;
+    const s=Math.max(0,Math.ceil((end-Date.now())/1000));
+    if(!s) {
+      label.textContent='Месяц завершён';
+      clock.textContent='Ожидаем итоги';
+      return;
+    }
+    clock.textContent=Math.floor(s/86400)+' д '+[3600,60,1].map((v,i)=>String(Math.floor(s/v)%(i?60:24)).padStart(2,'0')).join(':');
+    setTimeout(tick,1000);
+  };
+  clock.dataset.period=d.month;
+  tick();
+}
+function identity(parent,row){
+  const avatar=add(parent,'span',Array.from(row.name||'?').slice(0,2).join('').toUpperCase(),'sc-avatar');
+  avatar.setAttribute('aria-hidden','true');
+  avatar.dataset.player=row.id;
+  add(parent,'strong',row.name);
+}
+async function portraits(db,root,board){
+  if(!board.length) return;
+  const {data}=await db.from('profiles').select('id,avatar_url').in('id',board.map(p=>p.id));
+  const urls=new Map(data?.map(p=>[p.id,p.avatar_url]));
+  root.querySelectorAll('.sc-avatar').forEach(el=>{
+    const url=urls.get(el.dataset.player);
+    if(!/^https:\/\//i.test(url)) return;
+    const img=new Image();
+    img.alt='';
+    img.referrerPolicy='no-referrer';
+    img.onload=()=>el.replaceChildren(img);
+    img.src=url;
+  });
+}
+function winners(parent,d){
+  d.prizes.forEach((id,i)=>{
+    const entry=add(parent,'div');
+    add(entry,'small',awards[i][0]);
+    add(entry,'strong',d.board.find(p=>p.id===id)?.name);
+  });
+}
+function hall(root,db,d){
+  const box=add(root,'div',null,'sc-box sc-hall');
+  add(box,'h3','Зал славы');
+  if(!d.history?.length) return add(box,'p','Здесь появятся победители после первого подведения итогов.');
+  for(const key of d.history){
+    const item=add(box,'details');
+    add(item,'summary',monthName(key));
+    const panel=add(item,'div',null,'sc-history');
+    item.ontoggle=async()=>{
+      if(!item.open || panel.dataset.loaded) return;
+      panel.dataset.loaded='true';
+      panel.textContent='Загрузка…';
+      const past=key===d.month?d:(await db.rpc('sakura_challenge_month',{month_key:key})).data;
+      if(!past?.finished || !past.prizes){
+        delete panel.dataset.loaded;
+        panel.textContent='Не удалось загрузить итоги. Откройте месяц ещё раз.';
+        return;
+      }
+      panel.replaceChildren();
+      winners(panel,past);
+      add(panel,'a','Открыть рейтинг →').href='#challenge/'+key;
+    };
+    if(key===d.history[0]) item.open=true;
+  }
+}
+
 export async function openChallenge(root,db,user,current,month) {
   if(!current()) return;
   root.replaceChildren('Загрузка статистики…');
-  for(const el of document.querySelectorAll('#challenge [data-winner]')) el.textContent='';
+  let revision=0;
   let busy=false;
   async function load(args={},notice='') {
     if(busy || !current()) return;
@@ -57,47 +141,106 @@ export async function openChallenge(root,db,user,current,month) {
     }
     selector.onchange=()=>location.hash='challenge/'+selector.value;
     button(bar,'Обновить',()=>load());
-    if(notice) add(root,'strong',notice);
-    if(d.finished) {
-      add(root,'p','Итоги за '+monthName(month)+' · '+date(d.finished)+' МСК');
-      d.prizes.forEach((id,i)=>{
-        document.querySelector('#challenge [data-winner="'+i+'"]').textContent=
-          d.board.find(row=>row.id===id)?.name;
+    const version=++revision;
+    banner(d,()=>current() && version===revision);
+    const cards=add(root,'div',null,'sc-awards');
+    awards.forEach(([title,description,path],i)=>{
+      const card=add(cards,'article');
+      const icon=add(card,'span',null,'sc-icon');
+      icon.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>';
+      add(card,'small','8 000 КРД');
+      add(card,'h3',title);
+      add(card,'p',description);
+      if(d.finished) add(card,'strong',d.board.find(p=>p.id===d.prizes[i])?.name).dataset.winner=i;
+    });
+    const board=d.board.slice().sort((a,b)=>b.points-a.points);
+    const rank=row=>1+board.findIndex(p=>p.points===row.points);
+    const me=board.find(p=>p.id===user?.id);
+    const eligible=board.filter(p=>p.points>=50);
+    const info=add(root,'div',null,'sc-info');
+    add(info,'span','Один приз на игрока · Допуск от 50 очков');
+    button(info,'Правила ↓',()=>{
+      const rules=document.querySelector('#challenge .sc-rules');
+      rules.open=true;
+      rules.scrollIntoView({block:'center'});
+    });
+    if(month==='2026-12'){
+      add(root,'div','Первый расчёт по вкладу RPO на 23 декабря, 00:54 МСК. Для участников из первого снимка учтён прирост с 4 декабря. За 1–3 декабря данных нет. Для новичков учтён вклад с момента вступления. Перед итогами нужно сверить полные суммы.','sc-caution');
+    }
+    if(user){
+      const mine=add(root,'div',null,'sc-box sc-mine');
+      const text=add(mine,'div');
+      add(text,'strong',me?'Моё место · №'+rank(me):'Мой прогресс');
+      add(text,'small',!me?'За этот месяц нет записи в рейтинге':me.points>=50?'Порог допуска пройден':'До допуска осталось '+(50-me.points)+' очк.');
+      const meter=add(mine,'progress');
+      meter.max=50;
+      meter.value=Math.min(me?.points||0,50);
+      meter.setAttribute('aria-label','Прогресс до допуска');
+      add(mine,'b',(me?fmt(me.points):'—')+' / 50 очк.');
+    }
+    const layout=add(root,'div',null,'sc-layout');
+    const side=add(layout,'div',null,'sc-box sc-side');
+    add(side,'h3','Топ-3 по активности');
+    add(side,'small','Места по очкам, без учёта голосов');
+    const podium=add(side,'div',null,'sc-podium');
+    board.slice(0,3).forEach((row,i)=>{
+      const spot=add(podium,'div',null,'sc-place sc-place-'+(i+1));
+      identity(spot,row);
+      add(spot,'span',fmt(row.points)+' очк.');
+      add(spot,'b',rank(row));
+    });
+    if(!board.length) add(side,'p','Места пока свободны.');
+    const box=add(layout,'div',null,'sc-box sc-board');
+    add(box,'h3','Рейтинг за '+monthName(month));
+    add(box,'small','Допущено игроков · '+eligible.length+' из '+board.length);
+    if(!board.length) add(box,'p','За этот месяц очки ещё не внесены.');
+    if(!d.finished){
+      const tip=add(box,'p',null,'sc-tip');
+      if(!user) add(tip,'a','Войти для голосования →').href='#account';
+      else if(!d.canVote) tip.textContent='Для голосования нужно подтверждение участия в клане за этот месяц.';
+      else tip.textContent=eligible.some(p=>p.id===d.vote)?'Ваш голос можно изменить, выбрав другого игрока.':'Кто помогал команде? Выберите одного соклановца.';
+    }
+    if(notice && args.action!=='save'){
+      const status=add(box,'p',notice,'sc-success');
+      status.role='status';
+    }
+    if(board.length){
+      const table=add(box,'table',null,'sc-table');
+      table.setAttribute('aria-label','Очки активности и голоса');
+      const head=table.createTHead().insertRow();
+      for(const title of ['№','Игрок','Очки','Голоса','Допуск']) add(head,'th',title).scope='col';
+      const rows=table.createTBody();
+      board.forEach(row=>{
+        const line=rows.insertRow();
+        if(row===me) line.className='sc-self';
+        add(line,'td',rank(row));
+        identity(add(add(line,'td'),'div',null,'sc-name'),row);
+        add(line,'td',fmt(row.points));
+        add(line,'td',row.votes);
+        const action=add(line,'td');
+        if(row.points<50) action.textContent='Нет допуска';
+        else if(d.finished || !d.canVote || !user) action.textContent='Допущен';
+        else if(row===me) action.textContent='Это вы';
+        else if(row.id===d.vote) add(action,'strong','✓ Ваш голос');
+        else {
+          const vote=button(action,d.vote?'Выбрать':'Голосовать',()=>{
+            if(confirm((d.vote?'Изменить голос и выбрать':'Подтвердить голос за')+' «'+row.name+'» в номинации «Командный игрок» за '+monthName(month)+'?'))
+              load({action:'vote',target:row.id},'Голос сохранён.');
+          });
+          vote.setAttribute('aria-label',vote.textContent+' · '+row.name);
+        }
       });
+      add(box,'small','Очки обновлены '+date(board.map(p=>p.updated).sort().at(-1))+' МСК');
     }
-    const eligible=d.board.filter(row=>row.points>=50);
-    if(month==='2026-12' && !d.finished) {
-      add(root,'p','Первый расчёт по вкладу RPO на 23 декабря, 00:54 МСК. Для участников из первого снимка учтён прирост с 4 декабря. За 1–3 декабря данных нет. Для новичков учтён вклад с момента вступления. Перед итогами нужно сверить полные суммы.');
-    }
-    add(root,'h3','Допущено игроков · '+eligible.length);
-    if(!d.board.length) add(root,'p','За этот месяц очки ещё не внесены.');
-    else {
-      const latest=d.board.map(row=>row.updated).sort().at(-1);
-      add(root,'small','Данные обновлены '+date(latest)+' МСК');
-      const list=add(root,'div',null,'sc-list');
-      d.board.forEach((row,i)=>{
-        const line=add(list,'div',null,'sc-line');
-        add(line,'strong',(i+1)+'. '+row.name);
-        add(line,'span',row.points+' очк. · '+(row.points>=50?'голосов: '+row.votes:'нет допуска'));
-      });
-    }
-    if(d.finished) return;
-    if(!user) add(root,'a','Войти для голосования','btn').href='#account';
-    else if(!d.canVote) add(root,'p','Для голосования нужно подтверждение участия в клане за этот месяц.');
-    else {
-      const voters=add(root,'div',null,'community-form');
-      const label=add(voters,'label','Кто помогал команде? Один голос можно изменить до итогов.');
-      const select=add(label,'select');
-      select.add(new Option('Выберите соклановца',''));
-      for(const row of eligible.filter(row=>row.id!==user.id))
-        select.add(new Option(row.name,row.id,false,row.id===d.vote));
-      const submit=button(voters,'Сохранить голос',()=>load({action:'vote',target:select.value},'Голос сохранён.'));
-      select.onchange=()=>submit.disabled=!select.value||select.value===d.vote;
-      select.onchange();
-    }
-    if(!d.admin) return;
-    const form=add(root,'form',null,'community-form sc-panel');
-    add(form,'h3','Управление · '+monthName(month));
+    portraits(db,layout,board).catch(()=>{});
+    hall(root,db,d);
+    if(d.finished || !d.admin) return;
+    const panel=add(root,'details',null,'sc-box sc-admin');
+    add(panel,'summary','Управление · '+monthName(month));
+    panel.open=args.action==='save';
+    const form=add(panel,'form',null,'community-form');
+    if(panel.open) add(form,'strong',notice,'sc-success');
+
     const player=add(add(form,'label','Профиль участника'),'select');
     player.required=true;
     player.add(new Option('Выберите профиль',''));

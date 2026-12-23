@@ -264,7 +264,8 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
 .war-latest-mvp { color: #ffc2dd; }
 .war-latest-card > .btn { justify-self: end; }
 @media (max-width: 600px) { .war-latest-card { grid-template-columns: 1fr; } .war-latest-card > .btn { justify-self: start; } }
-</style><link rel="stylesheet" href="assets/community.css"/><link rel="manifest" href="manifest.webmanifest"/><meta name="theme-color" content="#100910"/><link rel="apple-touch-icon" href="assets/app-192.png"/><link rel="stylesheet" href="assets/portal-layout.css?v=player-features"/></head><body><header>
+</style><link rel="stylesheet" href="assets/community.css"/>
+<link rel="stylesheet" href="assets/challenge.css"/><link rel="manifest" href="manifest.webmanifest"/><meta name="theme-color" content="#100910"/><link rel="apple-touch-icon" href="assets/app-192.png"/><link rel="stylesheet" href="assets/portal-layout.css?v=player-features"/></head><body><header>
   <div class="topbar">
     <a class="brand" href="#home"><span class="emblem large"><img alt="" src="assets/emblem.webp"/></span>Сакура</a>
     <a class="mobile-shortcut" href="#personal">Состав</a>
@@ -336,19 +337,20 @@ body{background:radial-gradient(ellipse at top,#42152c 0, #110a13 45%,#08070b 80
   <div id="account-content"></div>
 </section>
 <section class="community" data-page="challenge" id="challenge" hidden>
-  <h2>SAKURA CHALLENGE</h2>
-  <p>Каждый месяц разыгрываем <strong>24 000 КРД</strong>. Один игрок получает только один приз.</p>
-  <div class="community-grid">
-    <article class="sc-panel"><small>01 · 8 000 КРД</small><h3>Активист месяца</h3>Больше всех очков клановой активности за месяц.<strong data-winner="0"></strong></article>
-    <article class="sc-panel"><small>02 · 8 000 КРД</small><h3>Командный игрок</h3>Больше всех голосов за помощь команде среди оставшихся.<strong data-winner="1"></strong></article>
-    <article class="sc-panel"><small>03 · 8 000 КРД</small><h3>Счастливчик</h3>Случайный выбор среди остальных допущенных игроков.<strong data-winner="2"></strong></article>
+  <div class="sc-hero">
+    <div>
+      <div id="sc-month" class="sc-label"></div>
+      <h2>SAKURA <span>CHALLENGE</span></h2>
+      <div class="sc-fund">24 000 КРД <small>призовой фонд</small></div>
+    </div>
+    <div class="sc-time"><small id="sc-clock-label"></small><b id="sc-clock" role="timer"></b></div>
   </div>
-  <p>Для допуска нужны регистрация на сайте, действующее членство в клане и минимум 50 очков за месяц.</p>
-  <details><summary>Как подводятся итоги</summary>
-    <p>Администратор сверяет состав и вносит месячные очки вручную. Каждый подтверждённый соклановец может проголосовать за другого допущенного игрока. Голосование идёт до подведения итогов.</p>
-    <p>После окончания месяца по Москве администрация определяет победителей по порядку номинаций. При равенстве решает жеребьёвка. Если не хватает участников или голосов, итоги остаются открытыми. КРД выдаёт администрация вручную.</p>
+  <div id="challenge-content"></div>
+  <details class="sc-rules"><summary>Правила и выдача призов</summary>
+    <p>Для допуска нужны регистрация на сайте, действующее членство в клане и минимум 50 очков за месяц. Один игрок может получить только один приз.</p>
+    <p>Владелец сверяет состав и вносит месячные очки вручную. Каждый подтверждённый соклановец может проголосовать за другого допущенного игрока и изменить свой выбор до подведения итогов.</p>
+    <p>После окончания месяца по Москве владелец подводит итоги. Сначала определяется активист, затем командный игрок среди оставшихся, затем счастливчик. При равенстве решает жеребьёвка. Если не хватает участников или голосов, итоги остаются открытыми. КРД выдаются вручную.</p>
   </details>
-  <div id="challenge-content" class="community-stack" aria-live="polite"></div>
 </section>
 <section class="community" data-page="wars" id="wars" hidden>
   <h2>Матчи КВ</h2>
