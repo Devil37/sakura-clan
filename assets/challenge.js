@@ -165,7 +165,7 @@ export async function openChallenge(root,db,user,current,month) {
       rules.scrollIntoView({block:'center'});
     });
     if(month==='2026-12'){
-      add(root,'div','Первый расчёт по вкладу RPO на 23 декабря, 00:54 МСК. Для участников из первого снимка учтён прирост с 4 декабря. За 1–3 декабря данных нет. Для новичков учтён вклад с момента вступления. Перед итогами нужно сверить полные суммы.','sc-caution');
+      add(root,'div','Очки за декабрь соответствуют колонке «Вклад» в составе клана на RPO Fire на момент сверки. Бонусы и вычеты не применяются.','sc-caution');
     }
     if(user){
       const mine=add(root,'div',null,'sc-box sc-mine');
