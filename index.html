@@ -695,7 +695,11 @@ function renderLeadership() {
     'Дипломат': ['rose', '<path d="M5 21V4m0 1h12l-2.5 4L17 12H5"/>'],
   };
   const rank = (role) => { const i = order.indexOf(role); return i === -1 ? 999 : i; };
-  const leaders = roster.filter((player) => player[1] !== 'Участник').sort((a, b) => rank(a[1]) - rank(b[1]));
+  const deputies = new Set(['/profile/39508', '/profile/52308']);
+  const leaders = roster
+    .filter((player) => player[1] !== 'Участник')
+    .map(([name, role, , path]) => [name, role === 'Лейтенант' && deputies.has(path) ? 'Заместитель' : role])
+    .sort((a, b) => rank(a[1]) - rank(b[1]));
   host.replaceChildren();
   for (const [name, role] of leaders) {
     const [color, icon] = badges[role] || badges['Заместитель'];
