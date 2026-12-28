@@ -617,7 +617,7 @@ function render() {
     const role = row.insertCell();
     role.className = 'roster-role';
     role.setAttribute('role', 'cell');
-    role.textContent = player.role || '—';
+    role.textContent = clanRoleLabel(player.role) || '—';
     for (const [field, title] of [['contribution', 'Вклад'], ['exp', 'Опыт'], ['kd', 'K/D']]) {
       const cell = row.insertCell();
       cell.className = 'roster-metric';
@@ -681,6 +681,10 @@ let nextClanRefresh = 0;
 let nextPlayersRefresh = 0;
 let refreshTimer;
 
+function clanRoleLabel(role) {
+  return role === 'Лейтенант' ? 'Заместитель' : role;
+}
+
 function renderLeadership() {
   const host = el('leadership');
   const order = ['Лидер','Заместитель','Командир','Лейтенант','Секретарь','Инструктор','Директор','Дипломат'];
@@ -695,10 +699,9 @@ function renderLeadership() {
     'Дипломат': ['rose', '<path d="M5 21V4m0 1h12l-2.5 4L17 12H5"/>'],
   };
   const rank = (role) => { const i = order.indexOf(role); return i === -1 ? 999 : i; };
-  const deputies = new Set(['/profile/39508', '/profile/52308']);
   const leaders = roster
     .filter((player) => player[1] !== 'Участник')
-    .map(([name, role, , path]) => [name, role === 'Лейтенант' && deputies.has(path) ? 'Заместитель' : role])
+    .map(([name, role]) => [name, clanRoleLabel(role)])
     .sort((a, b) => rank(a[1]) - rank(b[1]));
   host.replaceChildren();
   for (const [name, role] of leaders) {
