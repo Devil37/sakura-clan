@@ -24,7 +24,17 @@ const awards = [
   ['Счастливчик','Случайный выбор среди оставшихся участников с допуском','M10 3Q9 11 2 12q7 1 8 9 1-8 8-9-7-1-8-9M19 2v6m-3-3h6M20 17v4m-2-2h4']
 ];
 const fmt = n => n.toLocaleString('ru-RU');
+// Keep the original three prize slots. Additional IDs are joint team winners.
+function prizeNames(d,i){
+  const ids=i===1?[d.prizes[1],...d.prizes.slice(3)]:[d.prizes[i]];
+  return ids.map(id=>d.board.find(p=>p.id===id)?.name).filter(Boolean).join(' и ');
+}
 function banner(d,current) {
+  const fund=document.querySelector('#challenge .sc-fund');
+  fund.firstChild.textContent=(8000*(d.prizes?.length || 3)).toLocaleString('ru-RU')+' КРД ';
+  const rules=document.querySelector('#challenge .sc-rules');
+  rules.querySelector('.sc-joint')?.remove();
+  if(d.prizes?.length>3) add(rules,'p','В декабре 2026 года оба лидера голосования признаны победителями. Каждый получает 8 000 КРД.','sc-joint');
   const label=document.getElementById('sc-clock-label');
   const clock=document.getElementById('sc-clock');
   document.getElementById('sc-month').textContent=monthName(d.month);
@@ -70,10 +80,10 @@ async function portraits(db,root,board){
   });
 }
 function winners(parent,d){
-  d.prizes.forEach((id,i)=>{
+  awards.forEach((_,i)=>{
     const entry=add(parent,'div');
-    add(entry,'small',awards[i][0]);
-    add(entry,'strong',d.board.find(p=>p.id===id)?.name);
+    add(entry,'small',awards[i][0]+(i===1 && d.prizes.length>3?' · по 8 000 КРД':''));
+    add(entry,'strong',prizeNames(d,i));
   });
 }
 function hall(root,db,d){
@@ -148,10 +158,11 @@ export async function openChallenge(root,db,user,current,month) {
       const card=add(cards,'article');
       const icon=add(card,'span',null,'sc-icon');
       icon.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>';
-      add(card,'small','8 000 КРД');
+      const joint=i===1 && d.prizes?.length>3;
+      add(card,'small',joint?'По 8 000 КРД каждому':'8 000 КРД');
       add(card,'h3',title);
-      add(card,'p',description);
-      if(d.finished) add(card,'strong',d.board.find(p=>p.id===d.prizes[i])?.name).dataset.winner=i;
+      add(card,'p',joint?'По 2 голоса за помощь команде':description);
+      if(d.finished) add(card,'strong',prizeNames(d,i)).dataset.winner=i;
     });
     const board=d.board.slice().sort((a,b)=>b.points-a.points);
     const rank=row=>1+board.findIndex(p=>p.points===row.points);
