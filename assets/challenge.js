@@ -86,6 +86,23 @@ function winners(parent,d){
     add(entry,'strong',prizeNames(d,i));
   });
 }
+function drawVideo(parent,month) {
+  const box=add(parent,'div',null,'sc-box');
+  box.style.cssText='grid-column:1/-1;text-align:center;min-width:0';
+  add(box,'h3','Видео розыгрыша · декабрь 2026');
+  const video=add(box,'video');
+  video.controls=true;
+  video.playsInline=true;
+  video.preload='none';
+  video.setAttribute('aria-label','Итоги Sakura Challenge за декабрь 2026 года');
+  video.style.cssText='display:block;width:min(100%,390px,54vh);aspect-ratio:3/4;margin:14px auto;border-radius:14px;background:#100910';
+  video.poster='/assets/challenge-'+month+'.jpg';
+  video.src='/assets/challenge-'+month+'.mp4';
+  const link=add(box,'a','Скачать видео · MP4 · 28 с');
+  link.href=video.src;
+  link.download='Sakura-Challenge-'+month+'.mp4';
+  return video;
+}
 function hall(root,db,d){
   const box=add(root,'div',null,'sc-box sc-hall');
   add(box,'h3','Зал славы');
@@ -95,7 +112,8 @@ function hall(root,db,d){
     add(item,'summary',monthName(key));
     const panel=add(item,'div',null,'sc-history');
     item.ontoggle=async()=>{
-      if(!item.open || panel.dataset.loaded) return;
+      if(!item.open) { panel.querySelector('video')?.pause(); return; }
+      if(panel.dataset.loaded) return;
       panel.dataset.loaded='true';
       panel.textContent='Загрузка…';
       const past=key===d.month?d:(await db.rpc('sakura_challenge_month',{month_key:key})).data;
@@ -106,6 +124,10 @@ function hall(root,db,d){
       }
       panel.replaceChildren();
       winners(panel,past);
+      if(key==='2026-12'){
+        if(key!==d.month) drawVideo(panel,key);
+        else button(panel,'Смотреть розыгрыш',()=>root.querySelector('video')?.scrollIntoView({block:'center',behavior:'smooth'}));
+      }
       add(panel,'a','Открыть рейтинг →').href='#challenge/'+key;
     };
     if(key===d.history[0]) item.open=true;
@@ -164,6 +186,7 @@ export async function openChallenge(root,db,user,current,month) {
       add(card,'p',joint?'По 2 голоса за помощь команде':description);
       if(d.finished) add(card,'strong',prizeNames(d,i)).dataset.winner=i;
     });
+    if(d.finished && d.month==='2026-12') drawVideo(root,d.month);
     const board=d.board.slice().sort((a,b)=>b.points-a.points);
     const rank=row=>1+board.findIndex(p=>p.points===row.points);
     const me=board.find(p=>p.id===user?.id);
