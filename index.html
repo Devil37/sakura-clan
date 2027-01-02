@@ -393,28 +393,30 @@ async function refresh() {
   if (busy) return;
   busy = true;
   try {
-    const response = await fetch('/api/clan');
-    if (!response.ok) throw new Error('RPO недоступен');
-    const d = await response.json();
-    if (!Array.isArray(d.roster) || d.roster.length !== d.count) throw new Error('Состав неполный');
-    if (apply(d)) {
-      try { localStorage.setItem('sakura-live', JSON.stringify(d)); } catch {}
-    }
-    return true;
-  } catch {
-    try {
-      const shared = await window.sakuraReadSavedClan?.();
-      const fresh = Date.now() - Date.parse(shared?.updated) <= 300_000;
-      if (shared && apply(shared, !fresh)) {
-        try { localStorage.setItem('sakura-live', JSON.stringify(shared)); } catch {}
-        if (fresh) return true;
-      }
-    } catch {}
+    // Load the verified published snapshot first. The RPO endpoint can temporarily return an older cached response.
     try {
       const snapshot = await fetch('./data/clan.json', { cache: 'no-cache' });
       if (snapshot.ok) apply(await snapshot.json(), true);
     } catch {}
-    return false;
+    try {
+      const response = await fetch('/api/clan');
+      if (!response.ok) throw new Error('RPO недоступен');
+      const d = await response.json();
+      if (!Array.isArray(d.roster) || d.roster.length !== d.count) throw new Error('Состав неполный');
+      if (apply(d)) {
+        try { localStorage.setItem('sakura-live', JSON.stringify(d)); } catch {}
+      }
+      return true;
+    } catch {
+      try {
+        const shared = await window.sakuraReadSavedClan?.();
+        const fresh = Date.now() - Date.parse(shared?.updated) <= 300_000;
+        if (shared && Date.parse(shared.updated) > latestClanTime && apply(shared, !fresh)) {
+          try { localStorage.setItem('sakura-live', JSON.stringify(shared)); } catch {}
+        }
+      } catch {}
+      return false;
+    }
   } finally {
     busy = false;
   }
